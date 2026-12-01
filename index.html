@@ -79,6 +79,7 @@
     .match-port {
       width: 24px;
       height: 24px;
+      padding: 5px;
       border-radius: 999px;
       border: 3px solid #6d3b22;
       background: #ffffff;
@@ -1341,54 +1342,66 @@
         const rightZh = soundState.langMode === 'zh' ? rightPair.rightFruit.zh : rightPair.rightFruit.hk;
 
         return `
-          <div class="grid grid-cols-[1fr_auto_auto_1fr] items-center gap-2 sm:gap-3">
-            <!-- 左側水果 -->
-            <button
-              type="button"
-              onclick="selectLeftMatch(${idx})"
-              class="flex flex-col items-center justify-center py-1 rounded-2xl active:scale-95 transition"
-            >
-              <div class="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center">
-                ${getFruitSVG(pair.leftFruit.id)}
+          <div class="flex items-center justify-center">
+            <!-- 左側水果與貼近的左圓圈 -->
+            <div class="flex items-center justify-end gap-1">
+              <button
+                type="button"
+                onclick="selectLeftMatch(${idx})"
+                style="padding: 5px;"
+                class="flex flex-col items-center justify-center rounded-2xl active:scale-95 transition"
+              >
+                <div class="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center">
+                  ${getFruitSVG(pair.leftFruit.id)}
+                </div>
+                <div class="text-xs font-black text-[#3b2618] leading-tight mt-0.5">${pair.leftFruit.en}</div>
+                <div class="text-[11px] font-bold text-[#785c48] leading-tight">${leftZh}</div>
+              </button>
+
+              <!-- 左圓圈（貼近左側水果） -->
+              <button
+                type="button"
+                data-left-port="${idx}"
+                onpointerdown="startMatchDrag(event, ${idx})"
+                onclick="selectLeftMatch(${idx})"
+                aria-label="左圓圈 ${idx + 1}"
+                style="margin-left: 5px; margin-right: 5px;"
+                class="match-port touch-none shrink-0 ${leftMatched ? 'matched' : leftSelected ? 'selected' : ''}"
+              ></button>
+            </div>
+
+            <!-- 中間連線跨距區 -->
+            <div class="w-12 sm:w-16 shrink-0"></div>
+
+            <!-- 右圓圈與貼近的右側影子或朋友 -->
+            <div class="flex items-center justify-start gap-1">
+              <!-- 右圓圈（貼近右側影子或朋友） -->
+              <button
+                type="button"
+                data-right-port="${idx}"
+                onclick="handleRightMatchTap(${idx})"
+                aria-label="右圓圈 ${idx + 1}"
+                style="margin-left: 5px; margin-right: 5px;"
+                class="match-port shrink-0 ${rightMatched ? 'matched' : ''}"
+              ></button>
+
+              <!-- 右側影子或朋友 -->
+              <div
+                data-right-row="${idx}"
+                onclick="handleRightMatchTap(${idx})"
+                style="padding: 5px;"
+                class="flex flex-col items-center justify-center rounded-2xl cursor-pointer active:scale-95 transition"
+              >
+                <div class="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center ${!revealRight ? 'shadow-silhouette' : ''}">
+                  ${getFruitSVG(rightPair.rightFruit.id)}
+                </div>
+                ${
+                  revealRight
+                    ? `<div class="text-xs font-black text-[#3b2618] leading-tight mt-0.5">${rightPair.rightFruit.en}</div>
+                       <div class="text-[11px] font-bold text-[#785c48] leading-tight">${rightZh}</div>`
+                    : `<div class="text-xs font-extrabold text-[#785c48] leading-tight mt-1">?影子?</div>`
+                }
               </div>
-              <div class="text-xs font-black text-[#3b2618] leading-tight mt-0.5">${pair.leftFruit.en}</div>
-              <div class="text-[11px] font-bold text-[#785c48] leading-tight">${leftZh}</div>
-            </button>
-
-            <!-- 左圓圈 -->
-            <button
-              type="button"
-              data-left-port="${idx}"
-              onpointerdown="startMatchDrag(event, ${idx})"
-              onclick="selectLeftMatch(${idx})"
-              aria-label="左圓圈 ${idx + 1}"
-              class="match-port touch-none ${leftMatched ? 'matched' : leftSelected ? 'selected' : ''}"
-            ></button>
-
-            <!-- 右圓圈 -->
-            <button
-              type="button"
-              data-right-port="${idx}"
-              onclick="handleRightMatchTap(${idx})"
-              aria-label="右圓圈 ${idx + 1}"
-              class="match-port ${rightMatched ? 'matched' : ''}"
-            ></button>
-
-            <!-- 右側影子或朋友 -->
-            <div
-              data-right-row="${idx}"
-              onclick="handleRightMatchTap(${idx})"
-              class="flex flex-col items-center justify-center py-1 rounded-2xl cursor-pointer active:scale-95 transition"
-            >
-              <div class="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center ${!revealRight ? 'shadow-silhouette' : ''}">
-                ${getFruitSVG(rightPair.rightFruit.id)}
-              </div>
-              ${
-                revealRight
-                  ? `<div class="text-xs font-black text-[#3b2618] leading-tight mt-0.5">${rightPair.rightFruit.en}</div>
-                     <div class="text-[11px] font-bold text-[#785c48] leading-tight">${rightZh}</div>`
-                  : `<div class="text-xs font-extrabold text-[#785c48] leading-tight mt-1">?影子?</div>`
-              }
             </div>
           </div>
         `;
