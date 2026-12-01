@@ -330,7 +330,7 @@
       { id: 'strawberry', letter: 'S', en: 'strawberry', hk: '士多啤梨', zh: '草莓', color: 'red' },
       { id: 'tangerine', letter: 'T', en: 'tangerine', hk: '柑', zh: '橘子', color: 'orange' },
       { id: 'ugli', letter: 'U', en: 'ugli fruit', hk: '牙買加柑', zh: '牙買加柚柑', color: 'green' },
-      { id: 'vanilla', letter: 'V', en: 'vanilla bean', hk: '雲呢拿豆', zh: '香草莢', color: 'black' },
+      { id: 'blackberry', letter: 'V', en: 'blackberry', hk: '黑莓 (Velvet Berry)', zh: '黑莓', color: 'black' },
       { id: 'watermelon', letter: 'W', en: 'watermelon', hk: '西瓜', zh: '西瓜', color: 'green' },
       { id: 'ximenia', letter: 'X', en: 'ximenia plum', hk: '酸李子', zh: '海梅李', color: 'yellow' },
       { id: 'yuzu', letter: 'Y', en: 'yuzu', hk: '柚子', zh: '日本柚子', color: 'yellow' },
@@ -391,32 +391,50 @@
           osc.frequency.setValueAtTime(freq, now + idx * 0.09);
 
           gain.gain.setValueAtTime(0.001, now + idx * 0.09);
-          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.09 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + (type === 'error' ? 0.18 : 0.28));
+          gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.09 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.24);
 
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now + idx * 0.09);
-          osc.stop(now + idx * 0.09 + 0.3);
+          osc.stop(now + idx * 0.09 + 0.25);
         });
       } catch (e) {}
     }
 
+    let voiceToastTimer = null;
     function showVoiceToast(text) {
       const toast = document.getElementById('voiceToast');
       if (!toast) return;
       toast.textContent = text;
       toast.classList.remove('hidden');
-      clearTimeout(toast._timer);
-      toast._timer = setTimeout(() => {
+      if (voiceToastTimer) clearTimeout(voiceToastTimer);
+      voiceToastTimer = setTimeout(() => {
         toast.classList.add('hidden');
-      }, 1700);
+      }, 2400);
     }
 
-    function pickBestVoice(langPrefixList) {
+    function pickBestVoice(langPrefixList, strictCantonese = false) {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       if (!voices.length) return null;
+
+      if (strictCantonese) {
+        const hkVoice = voices.find(v => {
+          const lang = (v.lang || '').toLowerCase();
+          const name = (v.name || '').toLowerCase();
+          return lang === 'zh-hk' ||
+            lang.startsWith('yue') ||
+            name.includes('cantonese') ||
+            name.includes('hong kong') ||
+            name.includes('廣東') ||
+            name.includes('粵語') ||
+            name.includes('sin-ji') ||
+            name.includes('hiugaai') ||
+            name.includes('wanlung');
+        });
+        return hkVoice || null;
+      }
 
       for (const prefix of langPrefixList) {
         const exact = voices.find(v => v.lang && v.lang.toLowerCase() === prefix.toLowerCase());
@@ -429,84 +447,109 @@
       return null;
     }
 
-    function speakCloudFallback(text, langCode) {
+    function playCloudQueue(segments, idx = 0) {
+      if (idx >= segments.length) return;
+      const seg = segments[idx];
+      const tl = seg.lang === 'en' ? 'en' : (seg.lang === 'hk' ? 'yue' : 'zh-TW');
       try {
         if (activeAudioEl) {
           activeAudioEl.pause();
           activeAudioEl = null;
         }
-        const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(langCode)}&q=${encodeURIComponent(text)}`;
+        const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(seg.text)}`;
         const audio = new Audio(url);
         activeAudioEl = audio;
-        audio.play().catch(() => {});
-      } catch (e) {}
+        audio.onended = () => playCloudQueue(segments, idx + 1);
+        audio.onerror = () => {
+          const fallbackUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(seg.text)}`;
+          const fbAudio = new Audio(fallbackUrl);
+          activeAudioEl = fbAudio;
+          fbAudio.onended = () => playCloudQueue(segments, idx + 1);
+          fbAudio.onerror = () => playCloudQueue(segments, idx + 1);
+          fbAudio.play().catch(() => playCloudQueue(segments, idx + 1));
+        };
+        audio.play().catch(() => {
+          playCloudQueue(segments, idx + 1);
+        });
+      } catch (e) {
+        playCloudQueue(segments, idx + 1);
+      }
     }
 
     function speakSequence(segments) {
       if (!Array.isArray(segments) || segments.length === 0) return;
       ensureAudioContext();
 
-      const validSegments = segments.filter(s => s && s.text && String(s.text).trim().length > 0);
+      const validSegments = segments
+        .filter(s => s && s.text && String(s.text).trim().length > 0)
+        .map(s => ({
+          ...s,
+          text: String(s.text).replace(/\s*\([^)]*\)/g, '').trim()
+        }));
       if (!validSegments.length) return;
 
       const subtitleText = validSegments.map(s => s.text).join(' · ');
       showVoiceToast('🔊 ' + subtitleText);
 
-      if ('speechSynthesis' in window) {
+      if (activeAudioEl) {
+        activeAudioEl.pause();
+        activeAudioEl = null;
+      }
+
+      const needsCantonese = validSegments.some(s => s.lang === 'hk');
+      const needsMandarin = validSegments.some(s => s.lang === 'zh');
+      const needsEnglish = validSegments.some(s => s.lang === 'en');
+
+      const hasCantoneseVoice = !needsCantonese || Boolean(pickBestVoice(['zh-HK', 'yue-HK'], true));
+      const hasMandarinVoice = !needsMandarin || Boolean(pickBestVoice(['zh-TW', 'zh-CN', 'zh'], false));
+      const hasEnglishVoice = !needsEnglish || Boolean(pickBestVoice(['en-US', 'en-GB', 'en'], false));
+
+      if ('speechSynthesis' in window && hasCantoneseVoice && hasMandarinVoice && hasEnglishVoice) {
         try {
           window.speechSynthesis.cancel();
-          const voices = window.speechSynthesis.getVoices() || [];
-          let anyQueued = false;
+          let anyStarted = false;
 
           validSegments.forEach((seg, index) => {
             const utter = new SpeechSynthesisUtterance(seg.text);
+            const isHk = seg.lang === 'hk';
             const prefixes = seg.lang === 'en'
               ? ['en-US', 'en-GB', 'en']
-              : seg.lang === 'hk'
-              ? ['zh-HK', 'yue-Hant-HK', 'zh-TW', 'zh']
+              : isHk
+              ? ['zh-HK', 'yue-HK']
               : ['zh-TW', 'zh-CN', 'zh'];
 
-            const matchedVoice = pickBestVoice(prefixes);
+            const matchedVoice = pickBestVoice(prefixes, isHk);
             if (matchedVoice) {
               utter.voice = matchedVoice;
               utter.lang = matchedVoice.lang;
             } else {
-              utter.lang = seg.lang === 'en' ? 'en-US' : (seg.lang === 'hk' ? 'zh-HK' : 'zh-TW');
+              utter.lang = seg.lang === 'en' ? 'en-US' : (isHk ? 'zh-HK' : 'zh-TW');
             }
 
             utter.rate = seg.lang === 'en' ? 0.9 : 0.95;
             utter.pitch = 1.08;
+            utter.onstart = () => { anyStarted = true; };
 
-            if (index === validSegments.length - 1) {
-              utter.onerror = () => {
-                if (voices.length === 0) {
-                  speakCloudFallback(validSegments.map(s => s.text).join(', '), seg.lang === 'en' ? 'en' : (seg.lang === 'hk' ? 'zh-TW' : 'zh-CN'));
-                }
-              };
+            if (index === 0) {
+              utter.onerror = () => playCloudQueue(validSegments, 0);
             }
 
             window.speechSynthesis.speak(utter);
-            anyQueued = true;
           });
 
-          if (anyQueued && voices.length === 0) {
-            const first = validSegments[0];
-            setTimeout(() => {
-              if (!window.speechSynthesis.speaking) {
-                speakCloudFallback(validSegments.map(s => s.text).join(' '), first.lang === 'en' ? 'en' : (first.lang === 'hk' ? 'zh-TW' : 'zh-CN'));
-              }
-            }, 350);
-          }
+          setTimeout(() => {
+            if (!anyStarted && !window.speechSynthesis.speaking) {
+              playCloudQueue(validSegments, 0);
+            }
+          }, 420);
           return;
         } catch (e) {}
       }
 
-      const first = validSegments[0];
-      speakCloudFallback(validSegments.map(s => s.text).join(' '), first.lang === 'en' ? 'en' : (first.lang === 'hk' ? 'zh-TW' : 'zh-CN'));
+      playCloudQueue(validSegments, 0);
     }
 
     function speakItem(item, prefixText = '') {
-      const chineseWord = voiceMode === 'zh' ? item.zh : item.hk;
       const seq = [];
 
       if (prefixText) {
@@ -614,57 +657,67 @@
       return copy;
     }
 
+    let svgUidCounter = 0;
     function getFruitSVG(id, size = 64, isShadow = false) {
+      svgUidCounter += 1;
+      const uid = `u${svgUidCounter}`;
       const fillAttr = isShadow ? 'fill="#5c3d28"' : '';
-      const shadowClass = isShadow ? 'drop-shadow(0 3px 2px rgba(92,61,40,0.2))' : 'drop-shadow(0 4px 4px rgba(90,56,33,0.14))';
+      const shadowClass = isShadow ? 'drop-shadow(0 3px 2px rgba(92,61,40,0.22))' : 'drop-shadow(0 4px 4px rgba(90,56,33,0.16))';
 
       const artMap = {
         apple: `
           <defs>
-            <radialGradient id="g-apple" cx="35%" cy="30%" r="68%">
-              <stop offset="0%" stop-color="#ff7b6b"/>
-              <stop offset="55%" stop-color="#e53935"/>
-              <stop offset="100%" stop-color="#9e1b18"/>
+            <radialGradient id="g-apple-${uid}" cx="34%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#ff9e80"/>
+              <stop offset="28%" stop-color="#ff5252"/>
+              <stop offset="72%" stop-color="#d32f2f"/>
+              <stop offset="100%" stop-color="#8e1313"/>
             </radialGradient>
-            <linearGradient id="g-leaf-a" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#9ccc65"/>
-              <stop offset="100%" stop-color="#558b2f"/>
+            <linearGradient id="g-apple-blush-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde047" stop-opacity="0.45"/>
+              <stop offset="65%" stop-color="#fb923c" stop-opacity="0.15"/>
+              <stop offset="100%" stop-color="#e53935" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="g-leaf-a-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#aed581"/>
+              <stop offset="55%" stop-color="#7cb342"/>
+              <stop offset="100%" stop-color="#33691e"/>
             </linearGradient>
           </defs>
-          <path d="M32 16 C32 9, 36 5, 40 5" stroke="#6d4c41" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-          <path d="M32 14 C22 6, 14 10, 18 17 C22 20, 29 18, 32 14 Z" fill="url(#g-leaf-a)"/>
-          <path d="M32 18 C22 14, 9 19, 10 35 C11 49, 22 58, 28 57 C30 57, 31 55, 32 55 C33 55, 34 57, 36 57 C42 58, 53 49, 54 35 C55 19, 42 14, 32 18 Z" fill="url(#g-apple)"/>
-          <ellipse cx="21" cy="28" rx="4.5" ry="8" transform="rotate(-18 21 28)" fill="#ffffff" opacity="0.32"/>
+          <path d="M32 16 C39 8, 50 9, 49 16 C47 21, 38 20, 32 16 Z" fill="url(#g-leaf-a-${uid})" stroke="#33691e" stroke-width="0.8"/>
+          <path d="M33 16 Q40 13 46 14" stroke="#dcedc8" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.85"/>
+          <path d="M31.5 19 C31 13, 29 8, 26 6" stroke="#6d4c41" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+          <circle cx="26" cy="6" r="1.4" fill="#4e342e"/>
+          <path d="M32 19 C22 14, 9 19, 10 35 C11 49, 21 57, 28 56.5 C30.2 56.3, 31.2 55, 32 55 C32.8 55, 33.8 56.3, 36 56.5 C43 57, 53 49, 54 35 C55 19, 42 14, 32 19 Z" fill="url(#g-apple-${uid})" stroke="#8e1313" stroke-width="0.9"/>
+          <path d="M32 19 C22 14, 9 19, 10 35 C11 49, 21 57, 28 56.5 C30.2 56.3, 31.2 55, 32 55 C32.8 55, 33.8 56.3, 36 56.5 C43 57, 53 49, 54 35 C55 19, 42 14, 32 19 Z" fill="url(#g-apple-blush-${uid})"/>
+          <path d="M26 20 Q32 23.5 38 20" stroke="#7f1d1d" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.55"/>
+          <ellipse cx="20.5" cy="28.5" rx="4.2" ry="7.8" transform="rotate(-18 20.5 28.5)" fill="#ffffff" opacity="0.38"/>
+          <circle cx="18.5" cy="39" r="1.8" fill="#ffffff" opacity="0.28"/>
         `,
         banana: `
           <defs>
-            <linearGradient id="g-ban-back" x1="15%" y1="10%" x2="85%" y2="90%">
+            <linearGradient id="g-ban-back-${uid}" x1="15%" y1="10%" x2="85%" y2="90%">
               <stop offset="0%" stop-color="#fde047"/>
               <stop offset="60%" stop-color="#eab308"/>
               <stop offset="100%" stop-color="#ca8a04"/>
             </linearGradient>
-            <linearGradient id="g-ban-front" x1="10%" y1="5%" x2="90%" y2="95%">
+            <linearGradient id="g-ban-front-${uid}" x1="10%" y1="5%" x2="90%" y2="95%">
               <stop offset="0%" stop-color="#fef08a"/>
               <stop offset="50%" stop-color="#facc15"/>
               <stop offset="100%" stop-color="#d97706"/>
             </linearGradient>
           </defs>
-          <!-- 後方香蕉 -->
-          <path d="M41 13 C45 27, 41 44, 24 51 C17 54, 11 52, 9 48 C15 47, 25 43, 32 34 C37 27, 38 19, 37 13 Z" fill="url(#g-ban-back)" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
-          <!-- 前方主香蕉 -->
-          <path d="M38 12 C43 26, 39 42, 22 47 C14 49, 8 46, 7 42 C13 41, 23 37, 30 28 C34 22, 35 16, 35 12 Z" fill="url(#g-ban-front)" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
-          <!-- 香蕉高光與紋理線 -->
+          <path d="M41 13 C45 27, 41 44, 24 51 C17 54, 11 52, 9 48 C15 47, 25 43, 32 34 C37 27, 38 19, 37 13 Z" fill="url(#g-ban-back-${uid})" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
+          <path d="M38 12 C43 26, 39 42, 22 47 C14 49, 8 46, 7 42 C13 41, 23 37, 30 28 C34 22, 35 16, 35 12 Z" fill="url(#g-ban-front-${uid})" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
           <path d="M34 17 C34 27, 27 37, 13 42" stroke="#fef9c3" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.75"/>
           <path d="M37 22 C36 32, 29 40, 17 44" stroke="#ca8a04" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.45"/>
-          <!-- 頂部共用香蕉蒂頭 -->
           <path d="M34 12 L35 7 L41 7 L41 13 C39 14, 36 14, 34 12 Z" fill="#8d5b32" stroke="#5a3821" stroke-width="0.9" stroke-linejoin="round"/>
-          <!-- 底部深色香蕉尖端 -->
           <ellipse cx="7.2" cy="42.2" rx="2.1" ry="1.6" transform="rotate(-25 7.2 42.2)" fill="#6d4c41"/>
           <ellipse cx="9.2" cy="48.2" rx="2" ry="1.5" transform="rotate(-20 9.2 48.2)" fill="#6d4c41"/>
         `,
         cherry: `
           <defs>
-            <radialGradient id="g-cher" cx="35%" cy="30%" r="70%">
+            <radialGradient id="g-cher-${uid}" cx="35%" cy="30%" r="70%">
               <stop offset="0%" stop-color="#ff6b81"/>
               <stop offset="65%" stop-color="#d62839"/>
               <stop offset="100%" stop-color="#8b111d"/>
@@ -672,160 +725,165 @@
           </defs>
           <path d="M20 36 C22 20, 32 12, 42 10 C38 18, 42 28, 44 38" stroke="#558b2f" stroke-width="3" fill="none" stroke-linecap="round"/>
           <path d="M35 12 C42 5, 52 7, 50 14 C46 17, 39 16, 35 12 Z" fill="#7cb342"/>
-          <circle cx="19" cy="42" r="10.5" fill="url(#g-cher)"/>
-          <circle cx="44" cy="44" r="10.5" fill="url(#g-cher)"/>
-          <circle cx="16" cy="39" r="2.6" fill="#fff" opacity="0.4"/>
-          <circle cx="41" cy="41" r="2.6" fill="#fff" opacity="0.4"/>
+          <circle cx="19" cy="42" r="10.5" fill="url(#g-cher-${uid})" stroke="#8b111d" stroke-width="0.8"/>
+          <circle cx="44" cy="44" r="10.5" fill="url(#g-cher-${uid})" stroke="#8b111d" stroke-width="0.8"/>
+          <circle cx="16" cy="39" r="2.6" fill="#fff" opacity="0.45"/>
+          <circle cx="41" cy="41" r="2.6" fill="#fff" opacity="0.45"/>
         `,
         dragonfruit: `
           <defs>
-            <radialGradient id="g-drag" cx="38%" cy="32%" r="68%">
+            <radialGradient id="g-drag-${uid}" cx="38%" cy="32%" r="68%">
               <stop offset="0%" stop-color="#ff6fb5"/>
               <stop offset="65%" stop-color="#e02b7b"/>
               <stop offset="100%" stop-color="#9e1451"/>
             </radialGradient>
           </defs>
-          <ellipse cx="32" cy="35" rx="18" ry="21" fill="url(#g-drag)"/>
-          <path d="M16 25 L9 21 L15 30 Z M48 25 L55 21 L49 30 Z M15 38 L8 40 L16 43 Z M49 38 L56 40 L48 43 Z M22 17 L19 10 L27 15 Z M42 17 L45 10 L37 15 Z" fill="#8bc34a"/>
-          <ellipse cx="26" cy="27" rx="4" ry="7" transform="rotate(-15 26 27)" fill="#fff" opacity="0.28"/>
+          <ellipse cx="32" cy="35" rx="18" ry="21" fill="url(#g-drag-${uid})" stroke="#9e1451" stroke-width="0.9"/>
+          <path d="M16 25 L9 21 L15 30 Z M48 25 L55 21 L49 30 Z M15 38 L8 40 L16 43 Z M49 38 L56 40 L48 43 Z M22 17 L19 10 L27 15 Z M42 17 L45 10 L37 15 Z" fill="#8bc34a" stroke="#4d7c0f" stroke-width="0.7"/>
+          <ellipse cx="26" cy="27" rx="4" ry="7" transform="rotate(-15 26 27)" fill="#fff" opacity="0.32"/>
         `,
         elderberry: `
-          <circle cx="24" cy="24" r="7" fill="#5e35b1"/>
-          <circle cx="38" cy="24" r="7" fill="#4527a0"/>
-          <circle cx="19" cy="35" r="7" fill="#4527a0"/>
-          <circle cx="32" cy="34" r="7.5" fill="#673ab7"/>
-          <circle cx="44" cy="35" r="7" fill="#311b92"/>
-          <circle cx="26" cy="45" r="7" fill="#311b92"/>
-          <circle cx="38" cy="45" r="7" fill="#4527a0"/>
+          <circle cx="24" cy="24" r="7" fill="#5e35b1" stroke="#311b92" stroke-width="0.8"/>
+          <circle cx="38" cy="24" r="7" fill="#4527a0" stroke="#311b92" stroke-width="0.8"/>
+          <circle cx="19" cy="35" r="7" fill="#4527a0" stroke="#311b92" stroke-width="0.8"/>
+          <circle cx="32" cy="34" r="7.5" fill="#673ab7" stroke="#311b92" stroke-width="0.8"/>
+          <circle cx="44" cy="35" r="7" fill="#311b92" stroke="#1a0f52" stroke-width="0.8"/>
+          <circle cx="26" cy="45" r="7" fill="#311b92" stroke="#1a0f52" stroke-width="0.8"/>
+          <circle cx="38" cy="45" r="7" fill="#4527a0" stroke="#311b92" stroke-width="0.8"/>
+          <circle cx="30" cy="32" r="2" fill="#d1c4e9" opacity="0.6"/>
           <path d="M32 17 L28 11 M32 17 L36 11" stroke="#558b2f" stroke-width="2.5" stroke-linecap="round"/>
         `,
         fig: `
           <defs>
-            <radialGradient id="g-fig" cx="35%" cy="30%" r="70%">
+            <radialGradient id="g-fig-${uid}" cx="35%" cy="30%" r="70%">
               <stop offset="0%" stop-color="#9c6ade"/>
               <stop offset="70%" stop-color="#6a3ea1"/>
               <stop offset="100%" stop-color="#43236b"/>
             </radialGradient>
           </defs>
           <path d="M32 12 L32 18" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>
-          <path d="M32 17 C22 22, 14 33, 16 45 C18 53, 46 53, 48 45 C50 33, 42 22, 32 17 Z" fill="url(#g-fig)"/>
-          <circle cx="26" cy="32" r="2.2" fill="#b388ff" opacity="0.45"/>
+          <path d="M32 17 C22 22, 14 33, 16 45 C18 53, 46 53, 48 45 C50 33, 42 22, 32 17 Z" fill="url(#g-fig-${uid})" stroke="#43236b" stroke-width="0.9"/>
+          <circle cx="26" cy="32" r="2.5" fill="#d1c4e9" opacity="0.5"/>
         `,
         grapes: `
           <defs>
-            <radialGradient id="g-grp" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stop-color="#c084fc"/>
-              <stop offset="65%" stop-color="#8b46c9"/>
-              <stop offset="100%" stop-color="#5a248c"/>
+            <radialGradient id="g-grp-${uid}" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#d8b4fe"/>
+              <stop offset="55%" stop-color="#9333ea"/>
+              <stop offset="100%" stop-color="#581c87"/>
             </radialGradient>
           </defs>
           <path d="M32 14 C32 8, 37 6, 41 7" stroke="#6d4c41" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <path d="M32 14 C38 7, 50 9, 48 17 C44 20, 36 18, 32 14 Z" fill="#7cb342"/>
-          <circle cx="22" cy="24" r="6.8" fill="url(#g-grp)"/>
-          <circle cx="32" cy="24" r="6.8" fill="url(#g-grp)"/>
-          <circle cx="42" cy="24" r="6.8" fill="url(#g-grp)"/>
-          <circle cx="27" cy="33" r="6.8" fill="url(#g-grp)"/>
-          <circle cx="37" cy="33" r="6.8" fill="url(#g-grp)"/>
-          <circle cx="32" cy="42" r="6.8" fill="url(#g-grp)"/>
-          <circle cx="32" cy="50" r="6.2" fill="url(#g-grp)"/>
+          <path d="M32 14 C38 7, 50 9, 48 17 C44 20, 36 18, 32 14 Z" fill="#7cb342" stroke="#3f6212" stroke-width="0.8"/>
+          <circle cx="22" cy="24" r="6.8" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="32" cy="24" r="6.8" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="42" cy="24" r="6.8" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="27" cy="33" r="6.8" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="37" cy="33" r="6.8" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="32" cy="42" r="6.8" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="32" cy="50" r="6.2" fill="url(#g-grp-${uid})" stroke="#581c87" stroke-width="0.7"/>
+          <circle cx="20.5" cy="22" r="1.7" fill="#fff" opacity="0.45"/>
+          <circle cx="30.5" cy="22" r="1.7" fill="#fff" opacity="0.45"/>
+          <circle cx="25.5" cy="31" r="1.7" fill="#fff" opacity="0.45"/>
+          <circle cx="30.5" cy="40" r="1.7" fill="#fff" opacity="0.45"/>
         `,
         honeydew: `
           <defs>
-            <radialGradient id="g-hd" cx="38%" cy="32%" r="68%">
+            <radialGradient id="g-hd-${uid}" cx="38%" cy="32%" r="68%">
               <stop offset="0%" stop-color="#dcfce7"/>
               <stop offset="65%" stop-color="#86efac"/>
               <stop offset="100%" stop-color="#4ade80"/>
             </radialGradient>
           </defs>
-          <circle cx="32" cy="34" r="21" fill="url(#g-hd)"/>
+          <circle cx="32" cy="34" r="21" fill="url(#g-hd-${uid})" stroke="#4d7c0f" stroke-width="0.9"/>
           <path d="M32 13 C26 24, 26 44, 32 55 M32 13 C38 24, 38 44, 32 55 M13 34 C24 30, 40 30, 51 34" stroke="#65a30d" stroke-width="1.3" fill="none" opacity="0.5"/>
-          <path d="M32 13 L32 8" stroke="#78909c" stroke-width="3" stroke-linecap="round"/>
+          <path d="M32 13 L32 8" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>
         `,
         iceapple: `
-          <ellipse cx="24" cy="34" rx="11" ry="15" transform="rotate(-12 24 34)" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-          <ellipse cx="39" cy="35" rx="10" ry="14" transform="rotate(14 39 35)" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <ellipse cx="24" cy="34" rx="11" ry="15" transform="rotate(-12 24 34)" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+          <ellipse cx="39" cy="35" rx="10" ry="14" transform="rotate(14 39 35)" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
           <ellipse cx="22" cy="30" rx="3" ry="6" fill="#e2e8f0"/>
         `,
         jackfruit: `
           <defs>
-            <linearGradient id="g-jack" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id="g-jack-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#facc15"/>
               <stop offset="100%" stop-color="#ca8a04"/>
             </linearGradient>
           </defs>
-          <ellipse cx="32" cy="36" rx="17" ry="21" fill="url(#g-jack)"/>
+          <ellipse cx="32" cy="36" rx="17" ry="21" fill="url(#g-jack-${uid})" stroke="#854d0e" stroke-width="0.9"/>
           <path d="M22 22 L26 26 M32 20 L32 25 M42 22 L38 26 M19 32 L24 34 M45 32 L40 34 M21 43 L26 41 M43 43 L38 41" stroke="#854d0e" stroke-width="2" stroke-linecap="round"/>
           <rect x="29" y="9" width="6" height="7" rx="2" fill="#6d4c41"/>
         `,
         kiwi: `
           <defs>
-            <radialGradient id="g-kiwi-in" cx="50%" cy="50%" r="50%">
+            <radialGradient id="g-kiwi-in-${uid}" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="#ecfccb"/>
               <stop offset="55%" stop-color="#84cc16"/>
               <stop offset="100%" stop-color="#4d7c0f"/>
             </radialGradient>
           </defs>
-          <ellipse cx="25" cy="36" rx="13" ry="17" transform="rotate(-15 25 36)" fill="#8d5b32"/>
-          <ellipse cx="41" cy="35" rx="12" ry="16" transform="rotate(12 41 35)" fill="#8d5b32"/>
-          <ellipse cx="41" cy="35" rx="9" ry="12.5" transform="rotate(12 41 35)" fill="url(#g-kiwi-in)"/>
+          <ellipse cx="24" cy="36" rx="13" ry="17" transform="rotate(-15 24 36)" fill="#8d5b32" stroke="#5a3821" stroke-width="0.9"/>
+          <ellipse cx="41" cy="35" rx="12" ry="16" transform="rotate(12 41 35)" fill="#8d5b32" stroke="#5a3821" stroke-width="0.9"/>
+          <ellipse cx="41" cy="35" rx="9" ry="12.5" transform="rotate(12 41 35)" fill="url(#g-kiwi-in-${uid})"/>
           <ellipse cx="41" cy="35" rx="3.5" ry="5" fill="#f7fee7"/>
-          <circle cx="38" cy="31" r="1" fill="#1e293b"/>
-          <circle cx="44" cy="31" r="1" fill="#1e293b"/>
-          <circle cx="38" cy="39" r="1" fill="#1e293b"/>
-          <circle cx="44" cy="39" r="1" fill="#1e293b"/>
+          <circle cx="38" cy="31" r="1.1" fill="#1e293b"/>
+          <circle cx="44" cy="31" r="1.1" fill="#1e293b"/>
+          <circle cx="38" cy="39" r="1.1" fill="#1e293b"/>
+          <circle cx="44" cy="39" r="1.1" fill="#1e293b"/>
         `,
         lemon: `
           <defs>
-            <radialGradient id="g-lem" cx="38%" cy="32%" r="68%">
+            <radialGradient id="g-lem-${uid}" cx="38%" cy="32%" r="68%">
               <stop offset="0%" stop-color="#fef08a"/>
               <stop offset="65%" stop-color="#facc15"/>
               <stop offset="100%" stop-color="#eab308"/>
             </radialGradient>
           </defs>
-          <path d="M12 35 C12 23, 21 17, 32 17 C43 17, 52 23, 52 35 C52 47, 43 53, 32 53 C21 53, 12 47, 12 35 Z" fill="url(#g-lem)"/>
+          <path d="M12 35 C12 23, 21 17, 32 17 C43 17, 52 23, 52 35 C52 47, 43 53, 32 53 C21 53, 12 47, 12 35 Z" fill="url(#g-lem-${uid})" stroke="#ca8a04" stroke-width="0.9"/>
           <circle cx="10" cy="35" r="3" fill="#eab308"/>
           <circle cx="54" cy="35" r="3" fill="#eab308"/>
-          <ellipse cx="26" cy="27" rx="6" ry="3.5" transform="rotate(-20 26 27)" fill="#fff" opacity="0.45"/>
+          <ellipse cx="26" cy="27" rx="6" ry="3.5" transform="rotate(-20 26 27)" fill="#fff" opacity="0.5"/>
         `,
         mango: `
           <defs>
-            <linearGradient id="g-man" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id="g-man-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#fb7185"/>
               <stop offset="45%" stop-color="#fb923c"/>
               <stop offset="100%" stop-color="#facc15"/>
             </linearGradient>
           </defs>
-          <path d="M36 12 C46 14, 52 25, 49 39 C46 50, 34 55, 23 51 C14 48, 13 36, 19 26 C24 18, 29 11, 36 12 Z" fill="url(#g-man)"/>
+          <path d="M36 12 C46 14, 52 25, 49 39 C46 50, 34 55, 23 51 C14 48, 13 36, 19 26 C24 18, 29 11, 36 12 Z" fill="url(#g-man-${uid})" stroke="#c2410c" stroke-width="0.9"/>
           <path d="M36 12 L40 7" stroke="#558b2f" stroke-width="3" stroke-linecap="round"/>
         `,
         nectarine: `
           <defs>
-            <radialGradient id="g-nec" cx="35%" cy="30%" r="70%">
+            <radialGradient id="g-nec-${uid}" cx="35%" cy="30%" r="70%">
               <stop offset="0%" stop-color="#fda4af"/>
               <stop offset="65%" stop-color="#f43f5e"/>
               <stop offset="100%" stop-color="#fb923c"/>
             </radialGradient>
           </defs>
-          <circle cx="32" cy="35" r="19" fill="url(#g-nec)"/>
+          <circle cx="32" cy="35" r="19" fill="url(#g-nec-${uid})" stroke="#be123c" stroke-width="0.9"/>
           <path d="M32 16 C30 26, 30 44, 32 54" stroke="#be123c" stroke-width="1.5" fill="none" opacity="0.45"/>
           <path d="M32 16 L35 10" stroke="#558b2f" stroke-width="3" stroke-linecap="round"/>
         `,
         orange: `
           <defs>
-            <radialGradient id="g-ora" cx="35%" cy="30%" r="68%">
+            <radialGradient id="g-ora-${uid}" cx="35%" cy="30%" r="68%">
               <stop offset="0%" stop-color="#fdba74"/>
               <stop offset="55%" stop-color="#f97316"/>
               <stop offset="100%" stop-color="#c2410c"/>
             </radialGradient>
           </defs>
-          <path d="M32 15 C24 8, 15 11, 19 18 C23 21, 29 19, 32 15 Z" fill="#65a30d"/>
-          <circle cx="32" cy="35" r="20" fill="url(#g-ora)"/>
-          <circle cx="25" cy="27" r="2" fill="#fff" opacity="0.35"/>
-          <circle cx="38" cy="31" r="1.5" fill="#fff" opacity="0.25"/>
+          <path d="M32 15 C24 8, 15 11, 19 18 C23 21, 29 19, 32 15 Z" fill="#65a30d" stroke="#3f6212" stroke-width="0.8"/>
+          <circle cx="32" cy="35" r="20" fill="url(#g-ora-${uid})" stroke="#c2410c" stroke-width="0.9"/>
+          <circle cx="25" cy="27" r="2.2" fill="#fff" opacity="0.4"/>
+          <circle cx="38" cy="31" r="1.5" fill="#fff" opacity="0.28"/>
         `,
         pineapple: `
           <defs>
-            <linearGradient id="g-pin" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id="g-pin-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#fde047"/>
               <stop offset="55%" stop-color="#eab308"/>
               <stop offset="100%" stop-color="#ca8a04"/>
@@ -833,28 +891,28 @@
           </defs>
           <path d="M32 24 L24 8 L29 18 L32 5 L35 18 L40 8 L32 24 Z" fill="#4d7c0f"/>
           <path d="M24 23 L15 13 L21 25 Z M40 23 L49 13 L43 25 Z" fill="#65a30d"/>
-          <ellipse cx="32" cy="39" rx="15" ry="18" fill="url(#g-pin)"/>
+          <ellipse cx="32" cy="39" rx="15" ry="18" fill="url(#g-pin-${uid})" stroke="#a16207" stroke-width="0.9"/>
           <path d="M21 28 L43 50 M43 28 L21 50 M18 39 L32 55 M46 39 L32 55 M18 39 L32 23 M46 39 L32 23" stroke="#a16207" stroke-width="1.6" opacity="0.65"/>
         `,
         quince: `
           <defs>
-            <linearGradient id="g-pear" x1="20%" y1="10%" x2="80%" y2="90%">
+            <linearGradient id="g-pear-${uid}" x1="20%" y1="10%" x2="80%" y2="90%">
               <stop offset="0%" stop-color="#d9f99d"/>
               <stop offset="60%" stop-color="#a3e635"/>
               <stop offset="100%" stop-color="#65a30d"/>
             </linearGradient>
           </defs>
           <path d="M32 14 C33 9, 37 7, 40 8" stroke="#6d4c41" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <path d="M33 13 C40 7, 49 10, 47 17 C43 19, 36 17, 33 13 Z" fill="#84cc16"/>
-          <path d="M32 15 C26 15, 24 22, 23 28 C17 33, 14 40, 16 48 C18 55, 46 55, 48 48 C50 40, 47 33, 41 28 C40 22, 38 15, 32 15 Z" fill="url(#g-pear)"/>
+          <path d="M33 13 C40 7, 49 10, 47 17 C43 19, 36 17, 33 13 Z" fill="#84cc16" stroke="#4d7c0f" stroke-width="0.8"/>
+          <path d="M32 15 C26 15, 24 22, 23 28 C17 33, 14 40, 16 48 C18 55, 46 55, 48 48 C50 40, 47 33, 41 28 C40 22, 38 15, 32 15 Z" fill="url(#g-pear-${uid})" stroke="#4d7c0f" stroke-width="0.9"/>
         `,
         raspberry: `
-          <circle cx="24" cy="25" r="5.5" fill="#f43f5e"/>
-          <circle cx="32" cy="23" r="5.5" fill="#e11d48"/>
-          <circle cx="40" cy="25" r="5.5" fill="#f43f5e"/>
-          <circle cx="22" cy="34" r="5.5" fill="#e11d48"/>
-          <circle cx="32" cy="33" r="6" fill="#fb7185"/>
-          <circle cx="42" cy="34" r="5.5" fill="#e11d48"/>
+          <circle cx="24" cy="25" r="5.5" fill="#f43f5e" stroke="#be123c" stroke-width="0.7"/>
+          <circle cx="32" cy="23" r="5.5" fill="#e11d48" stroke="#be123c" stroke-width="0.7"/>
+          <circle cx="40" cy="25" r="5.5" fill="#f43f5e" stroke="#be123c" stroke-width="0.7"/>
+          <circle cx="22" cy="34" r="5.5" fill="#e11d48" stroke="#be123c" stroke-width="0.7"/>
+          <circle cx="32" cy="33" r="6" fill="#fb7185" stroke="#be123c" stroke-width="0.7"/>
+          <circle cx="42" cy="34" r="5.5" fill="#e11d48" stroke="#be123c" stroke-width="0.7"/>
           <circle cx="25" cy="43" r="5.5" fill="#be123c"/>
           <circle cx="32" cy="44" r="5.5" fill="#e11d48"/>
           <circle cx="39" cy="43" r="5.5" fill="#be123c"/>
@@ -862,14 +920,14 @@
         `,
         strawberry: `
           <defs>
-            <linearGradient id="g-str" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#ff5a5f"/>
+            <linearGradient id="g-str-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff6b6b"/>
               <stop offset="65%" stop-color="#e5252a"/>
               <stop offset="100%" stop-color="#9e1116"/>
             </linearGradient>
           </defs>
-          <path d="M16 21 C16 36, 25 53, 32 56 C39 53, 48 36, 48 21 C48 16, 16 16, 16 21 Z" fill="url(#g-str)"/>
-          <path d="M15 19 L23 23 L27 16 L32 23 L37 16 L41 23 L49 19 L44 13 L20 13 Z" fill="#65a30d"/>
+          <path d="M16 21 C16 36, 25 53, 32 56 C39 53, 48 36, 48 21 C48 16, 16 16, 16 21 Z" fill="url(#g-str-${uid})" stroke="#9e1116" stroke-width="0.9"/>
+          <path d="M15 19 L23 23 L27 16 L32 23 L37 16 L41 23 L49 19 L44 13 L20 13 Z" fill="#65a30d" stroke="#3f6212" stroke-width="0.7"/>
           <circle cx="25" cy="28" r="1.4" fill="#fde047"/>
           <circle cx="32" cy="27" r="1.4" fill="#fde047"/>
           <circle cx="39" cy="28" r="1.4" fill="#fde047"/>
@@ -878,27 +936,45 @@
           <circle cx="32" cy="43" r="1.4" fill="#fde047"/>
         `,
         tangerine: `
-          <circle cx="32" cy="36" r="18" fill="#fb923c"/>
-          <ellipse cx="26" cy="29" rx="4" ry="2.5" fill="#fed7aa" opacity="0.5"/>
+          <circle cx="32" cy="36" r="18" fill="#fb923c" stroke="#c2410c" stroke-width="0.9"/>
+          <ellipse cx="26" cy="29" rx="4" ry="2.5" fill="#fed7aa" opacity="0.6"/>
           <path d="M32 18 L32 12" stroke="#558b2f" stroke-width="3" stroke-linecap="round"/>
         `,
         ugli: `
-          <circle cx="32" cy="35" r="19" fill="#a3e635"/>
+          <circle cx="32" cy="35" r="19" fill="#a3e635" stroke="#4d7c0f" stroke-width="0.9"/>
           <path d="M20 26 C26 22, 38 22, 44 26 M18 37 C26 42, 38 42, 46 37" stroke="#65a30d" stroke-width="2" fill="none" opacity="0.55"/>
           <path d="M32 16 L34 10" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>
         `,
-        vanilla: `
-          <path d="M16 44 C26 36, 38 24, 48 14" stroke="#334155" stroke-width="5.5" stroke-linecap="round" fill="none"/>
-          <path d="M22 48 C32 40, 42 30, 50 22" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        blackberry: `
+          <defs>
+            <radialGradient id="g-blk-${uid}" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#64748b"/>
+              <stop offset="55%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#090d16"/>
+            </radialGradient>
+          </defs>
+          <path d="M32 18 L22 11 L28 19 L32 12 L36 19 L42 11 Z" fill="#65a30d"/>
+          <circle cx="24" cy="25" r="6.2" fill="url(#g-blk-${uid})"/>
+          <circle cx="32" cy="24" r="6.5" fill="url(#g-blk-${uid})"/>
+          <circle cx="40" cy="25" r="6.2" fill="url(#g-blk-${uid})"/>
+          <circle cx="22" cy="34" r="6.2" fill="url(#g-blk-${uid})"/>
+          <circle cx="32" cy="34" r="6.8" fill="url(#g-blk-${uid})"/>
+          <circle cx="42" cy="34" r="6.2" fill="url(#g-blk-${uid})"/>
+          <circle cx="25" cy="43" r="6.2" fill="url(#g-blk-${uid})"/>
+          <circle cx="32" cy="45" r="6.4" fill="url(#g-blk-${uid})"/>
+          <circle cx="39" cy="43" r="6.2" fill="url(#g-blk-${uid})"/>
+          <circle cx="23" cy="23" r="1.6" fill="#cbd5e1" opacity="0.7"/>
+          <circle cx="31" cy="32" r="1.8" fill="#cbd5e1" opacity="0.7"/>
+          <circle cx="38" cy="41" r="1.5" fill="#cbd5e1" opacity="0.7"/>
         `,
         watermelon: `
           <defs>
-            <linearGradient id="g-wm-rind" x1="0%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id="g-wm-rind-${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stop-color="#84cc16"/>
               <stop offset="100%" stop-color="#3f6212"/>
             </linearGradient>
           </defs>
-          <ellipse cx="26" cy="34" rx="15" ry="18" fill="url(#g-wm-rind)"/>
+          <ellipse cx="26" cy="34" rx="15" ry="18" fill="url(#g-wm-rind-${uid})" stroke="#14532d" stroke-width="0.9"/>
           <path d="M21 18 C18 28, 18 40, 21 50 M27 16 C25 28, 25 40, 27 52 M33 18 C32 28, 32 40, 33 50" stroke="#14532d" stroke-width="2.2" fill="none"/>
           <path d="M24 38 L52 34 C51 46, 40 53, 24 38 Z" fill="#4d7c0f"/>
           <path d="M27 39 L49 36 C48 44, 39 50, 27 39 Z" fill="#f43f5e"/>
@@ -907,8 +983,8 @@
           <circle cx="39" cy="45" r="1.3" fill="#1e293b"/>
         `,
         ximenia: `
-          <circle cx="32" cy="35" r="17" fill="#facc15"/>
-          <circle cx="26" cy="29" r="4" fill="#fef08a" opacity="0.5"/>
+          <circle cx="32" cy="35" r="17" fill="#facc15" stroke="#ca8a04" stroke-width="0.9"/>
+          <circle cx="26" cy="29" r="4" fill="#fef08a" opacity="0.6"/>
           <path d="M32 18 L32 12" stroke="#65a30d" stroke-width="2.8" stroke-linecap="round"/>
         `,
         yuzu: `
@@ -918,14 +994,14 @@
         `,
         blueberry: `
           <defs>
-            <radialGradient id="g-bb" cx="35%" cy="30%" r="70%">
+            <radialGradient id="g-bb-${uid}" cx="35%" cy="30%" r="70%">
               <stop offset="0%" stop-color="#93c5fd"/>
               <stop offset="60%" stop-color="#3b82f6"/>
               <stop offset="100%" stop-color="#1d4ed8"/>
             </radialGradient>
           </defs>
-          <circle cx="23" cy="36" r="11" fill="url(#g-bb)"/>
-          <circle cx="41" cy="35" r="12" fill="url(#g-bb)"/>
+          <circle cx="23" cy="36" r="11" fill="url(#g-bb-${uid})" stroke="#1e3a8a" stroke-width="0.8"/>
+          <circle cx="41" cy="35" r="12" fill="url(#g-bb-${uid})" stroke="#1e3a8a" stroke-width="0.8"/>
           <path d="M19 26 L23 29 L27 26" stroke="#1e3a8a" stroke-width="1.8" fill="none"/>
           <path d="M37 24 L41 27 L45 24" stroke="#1e3a8a" stroke-width="1.8" fill="none"/>
         `
@@ -1064,8 +1140,9 @@
         const sampleFruit = remaining[0] || colorState.fruits[0];
         if (sampleFruit) {
           const col = COLORS_MAP[sampleFruit.color];
+          const zhColor = voiceMode === 'zh' ? col.zh : col.hk;
           speakSequence([
-            { text: `${col.hk}籃子`, lang: 'hk' },
+            { text: `${zhColor}籃子`, lang: voiceMode === 'zh' ? 'zh' : 'hk' },
             { text: `${col.en} basket`, lang: 'en' }
           ]);
         }
@@ -1167,8 +1244,9 @@
 
       if (autoSpeak) {
         setTimeout(() => {
+          const isZh = voiceMode === 'zh';
           speakSequence([
-            { text: '看看水果的顏色，幫它找籃子', lang: 'hk' },
+            { text: isZh ? '看看水果的顏色，幫它找籃子' : '睇下生果嘅顏色，幫佢搵籃仔', lang: isZh ? 'zh' : 'hk' },
             { text: 'Sort the fruits by color', lang: 'en' }
           ]);
         }, 220);
@@ -1181,15 +1259,25 @@
 
       stage.innerHTML = `
         <div class="grid grid-cols-3 ${sizes.colGap} w-full max-w-lg mb-1 sm:mb-2">
-          ${colorState.baskets.map(c => `
-            <div data-basket-color="${c.id}" onclick="handleBasketTap('${c.id}')" class="basket-zone btn-press flex flex-col items-center cursor-pointer p-0.5 sm:p-1 rounded-xl sm:rounded-2xl transition-all">
-              ${getBasketSVG(c, sizes.colorBasket)}
+          ${colorState.baskets.map(c => {
+            const collected = colorState.fruits.filter(f => colorState.sortedIds.has(f.uid) && f.color === c.id);
+            return `
+            <div data-basket-color="${c.id}" onclick="handleBasketTap('${c.id}')" class="basket-zone btn-press flex flex-col items-center cursor-pointer p-0.5 sm:p-1 rounded-xl sm:rounded-2xl transition-all relative">
+              <div class="relative flex flex-col items-center">
+                ${collected.length > 0 ? `
+                  <div class="flex items-center justify-center -space-x-2 -mb-3 sm:-mb-4 z-10 pointer-events-none">
+                    ${collected.map(cf => `<div class="pop-in">${getFruitSVG(cf.id, Math.round(sizes.colorFruit * 0.62))}</div>`).join('')}
+                  </div>
+                ` : ''}
+                ${getBasketSVG(c, sizes.colorBasket)}
+              </div>
               <div class="mt-0.5 px-1.5 sm:px-2.5 py-0.5 rounded-full text-center shadow-xs" style="background:${c.light}; border: 1.5px solid ${c.hex};">
                 <div class="text-[10px] sm:text-xs font-black leading-none" style="color:${c.dark};">${c.en}</div>
                 <div class="text-[9px] sm:text-[11px] font-extrabold leading-tight" style="color:${c.dark};">${getDisplayLabel(c)}</div>
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         <div class="grid grid-cols-3 ${sizes.colGap} ${sizes.rowGap} w-full max-w-md bg-white/60 border-2 border-dashed border-[#e5d2be] rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5">
@@ -1199,7 +1287,13 @@
             return `
               <div class="flex flex-col items-center justify-center min-h-[54px] sm:min-h-[82px]">
                 ${done ? `
-                  <div class="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-[#e9f7df] border-2 border-[#8cc665] flex items-center justify-center text-base sm:text-xl pop-in">✅</div>
+                  <div onclick="speakItem(ALL_FRUITS_MAP['${f.id}'])" class="relative flex flex-col items-center p-0.5 sm:p-1 rounded-xl bg-[#eef9e4]/90 border-2 border-[#8cc665] cursor-pointer pop-in">
+                    <div class="opacity-85">
+                      ${getFruitSVG(f.id, sizes.colorFruit)}
+                    </div>
+                    <span class="text-[9px] sm:text-[11px] font-extrabold text-[#4d7c0f] leading-none mt-0.5">${getDisplayLabel(f)}</span>
+                    <span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#65a30d] text-white text-[11px] font-black flex items-center justify-center shadow">✓</span>
+                  </div>
                 ` : `
                   <div
                     data-fruit-uid="${f.uid}"
@@ -1334,8 +1428,9 @@
       }
 
       if (col) {
+        const isZh = voiceMode === 'zh';
         speakSequence([
-          { text: `${col.hk}籃子`, lang: 'hk' },
+          { text: `${isZh ? col.zh : col.hk}籃子`, lang: isZh ? 'zh' : 'hk' },
           { text: `${col.en} basket`, lang: 'en' }
         ]);
       }
@@ -1345,6 +1440,7 @@
       if (!colorState || colorState.sortedIds.has(uid)) return;
       const fruit = colorState.fruits.find(f => f.uid === uid);
       const col = COLORS_MAP[basketColor];
+      const isZh = voiceMode === 'zh';
 
       if (fruitColor === basketColor) {
         colorState.sortedIds.add(uid);
@@ -1353,7 +1449,7 @@
         addStar(1, anchorEl);
         if (fruit && col) {
           speakSequence([
-            { text: `${col.hk}的${fruit.hk}`, lang: 'hk' },
+            { text: `${isZh ? col.zh : col.hk}嘅${isZh ? fruit.zh : fruit.hk}`, lang: isZh ? 'zh' : 'hk' },
             { text: `${col.en} ${fruit.en}`, lang: 'en' }
           ]);
         }
@@ -1374,7 +1470,7 @@
         }
         if (col) {
           speakSequence([
-            { text: `這是${col.hk}籃子`, lang: 'hk' },
+            { text: isZh ? `這是${col.zh}籃子` : `呢個係${col.hk}籃仔`, lang: isZh ? 'zh' : 'hk' },
             { text: `That is ${col.en}`, lang: 'en' }
           ]);
         }
@@ -1411,11 +1507,20 @@
 
       if (autoSpeak) {
         setTimeout(() => {
+          const isZh = voiceMode === 'zh';
           const msg = variant === 'shadow'
-            ? { hk: '找出水果的影子，連起來', en: 'Match each fruit to its shadow' }
-            : { hk: '找出一樣的水果，連起來', en: 'Match the same fruits together' };
+            ? {
+                zh: '找出水果的影子，連起來',
+                hk: '搵出生果嘅影子，連埋一齊',
+                en: 'Match each fruit to its shadow'
+              }
+            : {
+                zh: '找出一樣的水果，連起來',
+                hk: '搵出一樣嘅生果，連埋一齊',
+                en: 'Match the same fruits together'
+              };
           speakSequence([
-            { text: msg.hk, lang: 'hk' },
+            { text: isZh ? msg.zh : msg.hk, lang: isZh ? 'zh' : 'hk' },
             { text: msg.en, lang: 'en' }
           ]);
         }, 220);
@@ -1630,8 +1735,9 @@
           void nodeEl.offsetWidth;
           nodeEl.classList.add('wiggle');
         }
+        const isZh = voiceMode === 'zh';
         speakSequence([
-          { text: '再試一次看看', lang: 'hk' },
+          { text: isZh ? '再試一次看看' : '再試多一次睇下', lang: isZh ? 'zh' : 'hk' },
           { text: 'Try again', lang: 'en' }
         ]);
       }
@@ -1685,7 +1791,7 @@
       colorGrid.innerHTML = COLORS.map(c => `
         <button
           type="button"
-          onclick="speakSequence([{ text: '${c.hk}', lang: '${voiceMode === 'zh' ? 'zh' : 'hk'}' }, { text: '${c.en}', lang: 'en' }])"
+          onclick="speakSequence([{ text: '${voiceMode === 'zh' ? c.zh : c.hk}', lang: '${voiceMode === 'zh' ? 'zh' : 'hk'}' }, { text: '${c.en}', lang: 'en' }])"
           class="btn-press rounded-2xl p-2.5 border-2 flex flex-col items-center text-center shadow-xs"
           style="background:${c.light}; border-color:${c.hex};"
         >
