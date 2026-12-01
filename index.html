@@ -3,229 +3,517 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>小怪獸研究所：水果與顏色雙語遊戲樂園</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小怪獸研究所 · 水果與顏色雙語遊戲樂園</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+HK:wght@500;700;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-cream: #fbf1e6;
-      --card-cream: #fffaf3;
-      --ink-brown: #5a3821;
-      --blush-pink: #f8dedc;
+      --bg-cream: #fdf8ee;
+      --paper-cream: #fffdf7;
+      --ink-dark: #3b2618;
+      --ink-muted: #785c48;
     }
 
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
 
     body {
       margin: 0;
-      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
-      background-color: var(--bg-cream);
+      min-height: 100vh;
+      font-family: 'Fredoka', 'Noto Sans HK', sans-serif;
+      background-color: #f3ead8;
       background-image:
-        radial-gradient(#ebd8c5 1.2px, transparent 1.2px),
-        radial-gradient(#f2e4d5 1.2px, var(--bg-cream) 1.2px);
-      background-size: 28px 28px;
-      background-position: 0 0, 14px 14px;
-      color: var(--ink-brown);
-      height: 100dvh;
-      max-height: 100dvh;
-      width: 100vw;
-      max-width: 100vw;
-      overflow: hidden;
-      user-select: none;
+        radial-gradient(rgba(180, 145, 100, 0.14) 1px, transparent 1px),
+        radial-gradient(rgba(180, 145, 100, 0.10) 1px, #f6efe2 1px);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      color: var(--ink-dark);
+      overflow-x: hidden;
     }
 
-    @media (max-height: 780px), (max-width: 480px) {
-      #gameCard {
-        padding: 0.5rem 0.65rem !important;
-        border-radius: 1.35rem !important;
-      }
-      #gameTitle {
-        font-size: 1.35rem !important;
-      }
-      #gameSubtitle {
-        font-size: 0.75rem !important;
-        margin-top: 0.1rem !important;
-      }
+    .board-card {
+      background: var(--paper-cream);
+      border-radius: 28px;
+      box-shadow:
+        0 10px 28px rgba(105, 72, 42, 0.10),
+        inset 0 0 0 2px rgba(245, 226, 196, 0.85);
     }
 
-    @media (max-height: 680px) {
-      .monster-mascots {
-        display: none !important;
-      }
+    .pill-tag {
+      background: #f5d8dc;
+      color: #8b3b3b;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    .soft-shadow {
-      box-shadow: 0 10px 26px rgba(122, 82, 52, 0.12), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+    .find-tile {
+      background: #ffffff;
+      border: 1.5px solid #eadcc6;
+      border-radius: 20px;
+      box-shadow: 0 4px 12px rgba(110, 78, 45, 0.06);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .btn-press {
-      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+    .find-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 16px rgba(110, 78, 45, 0.11);
     }
-    .btn-press:active {
-      transform: scale(0.94);
+
+    .find-tile:active {
+      transform: scale(0.97);
+    }
+
+    .shadow-silhouette {
+      filter: brightness(0) saturate(100%) invert(18%) sepia(24%) saturate(1350%) hue-rotate(340deg) brightness(86%) contrast(98%);
+    }
+
+    .match-port {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 3px solid #6d3b22;
+      background: #ffffff;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+      transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .match-port.selected {
+      background: #f59e0b;
+      border-color: #b45309;
+      transform: scale(1.15);
+    }
+
+    .match-port.matched {
+      background: #22c55e;
+      border-color: #15803d;
+    }
+
+    .pop-in {
+      animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @keyframes popIn {
-      0% { transform: scale(0.75); opacity: 0; }
-      70% { transform: scale(1.08); opacity: 1; }
+      0% { transform: scale(0.92); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
-    .pop-in {
-      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+
+    .wiggle {
+      animation: wiggle 0.35s ease-in-out;
     }
 
     @keyframes wiggle {
-      0%, 100% { transform: rotate(0deg); }
-      25% { transform: rotate(-7deg); }
-      75% { transform: rotate(7deg); }
-    }
-    .wiggle {
-      animation: wiggle 0.32s ease-in-out 2;
-    }
-
-    @keyframes floatUpFade {
-      0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
-      20% { transform: translate(-50%, -14px) scale(1.1); opacity: 1; }
-      100% { transform: translate(-50%, -44px) scale(1); opacity: 0; }
-    }
-    .floating-reward {
-      position: fixed;
-      pointer-events: none;
-      z-index: 90;
-      font-weight: 900;
-      font-size: 1.15rem;
-      color: #d97706;
-      text-shadow: 0 2px 6px rgba(255,255,255,0.95);
-      animation: floatUpFade 0.85s ease-out forwards;
-    }
-
-    #dragGhost {
-      position: fixed;
-      z-index: 80;
-      pointer-events: none;
-      transform: translate(-50%, -50%) scale(1.18);
-      filter: drop-shadow(0 10px 16px rgba(90, 56, 33, 0.25));
-    }
-
-    .custom-scroll::-webkit-scrollbar {
-      width: 6px;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background: #dfc4aa;
-      border-radius: 999px;
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
     }
   </style>
 </head>
-<body class="flex flex-col items-center justify-between h-[100dvh] max-h-[100dvh] w-full overflow-hidden pb-1 sm:pb-3">
-
-  <!-- 拖曳時的浮動水果分身 -->
-  <div id="dragGhost" class="hidden"></div>
-
-  <!-- 頂部導航與語音/分數控制列 -->
-  <header class="w-full max-w-2xl px-2 pt-1.5 pb-0.5 flex items-center justify-between gap-1 z-20 shrink-0">
-    <!-- 語言切換 (粵語 / 普通話 / 雙語) -->
-    <div class="flex items-center bg-[#fffaf3] border-2 border-[#ebd6c3] rounded-full p-0.5 shadow-xs shrink-0">
-      <button type="button" onclick="setVoiceMode('hk')" id="lang-hk" class="btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-[#e97c6d] text-white">
-        粵+Eng
-      </button>
-      <button type="button" onclick="setVoiceMode('zh')" id="lang-zh" class="btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold text-[#5a3821]">
-        國+Eng
-      </button>
-      <button type="button" onclick="setVoiceMode('en')" id="lang-en" class="btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold text-[#5a3821]">
-        English
-      </button>
-    </div>
-
-    <!-- 右側星星分數與 26水果/10顏色總圖鑑按鈕 -->
-    <div class="flex items-center gap-1 shrink-0">
-      <button type="button" onclick="testAudioUnlock()" id="btnAudioStatus" class="btn-press flex items-center gap-0.5 bg-[#fffaf3] hover:bg-[#f8dedc] border-2 border-[#e97c6d] px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold text-[#e04f43] shadow-xs" title="點擊測試並解鎖聲音">
-        <span>🔊</span>
-        <span class="hidden sm:inline">試聽</span>
-      </button>
-      <button type="button" onclick="openEncyclopedia()" class="btn-press flex items-center gap-0.5 bg-[#f8dedc] hover:bg-[#f4cecb] border-2 border-[#eac1bd] px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold text-[#5a3821] shadow-xs">
-        <span>📖</span>
-        <span>26水果圖鑑</span>
-      </button>
-      <div class="flex items-center gap-0.5 bg-[#fffaf3] border-2 border-[#f5b942] px-1.5 sm:px-2 py-0.5 rounded-full shadow-xs">
-        <span class="text-[11px] sm:text-sm">⭐</span>
-        <span id="starCount" class="font-extrabold text-[11px] sm:text-sm text-[#c47c12]">0</span>
-      </div>
-    </div>
-  </header>
-
-  <!-- 4 大遊戲模式切換分頁 -->
-  <nav class="w-full max-w-2xl px-2 my-0.5 sm:my-1 z-20 shrink-0">
-    <div class="grid grid-cols-4 gap-1 sm:gap-2 bg-[#f3e5d6] p-1 rounded-2xl border border-[#e5d2be]">
-      <button type="button" onclick="switchMode('find')" id="tab-find" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 bg-white text-[#5a3821] shadow">
-        <span>🔍</span><span>找一找</span>
-      </button>
-      <button type="button" onclick="switchMode('color')" id="tab-color" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]">
-        <span>🧺</span><span>顏色籃</span>
-      </button>
-      <button type="button" onclick="switchMode('shadow')" id="tab-shadow" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]">
-        <span>👤</span><span>影子配</span>
-      </button>
-      <button type="button" onclick="switchMode('friend')" id="tab-friend" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]">
-        <span>🤝</span><span>找朋友</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- 主遊戲卡片舞台 -->
-  <main class="w-full max-w-2xl px-2 flex-1 min-h-0 flex flex-col items-center justify-center">
-    <div id="gameCard" class="w-full h-full max-h-[760px] bg-[#fffaf3] border-3 sm:border-4 border-[#eedcc9] rounded-[1.5rem] sm:rounded-[1.75rem] p-2.5 sm:p-5 soft-shadow relative overflow-hidden flex flex-col items-center justify-between">
-
-      <!-- 頂部品牌膠囊與標題 -->
-      <div class="flex flex-col items-center text-center w-full shrink-0">
-        <div class="flex items-center justify-center gap-1 mb-0.5">
-          <span class="bg-[#f8dedc] text-[#7a4b47] text-[10px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full tracking-wider">
-            小怪獸研究所
-          </span>
-          <span id="roundBadge" class="bg-[#f8dedc]/80 text-[#7a4b47] text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">
-            Day 42｜水果總複習
-          </span>
+<body class="px-2.5 py-3 sm:px-5 sm:py-5">
+  <div class="max-w-[460px] sm:max-w-[520px] mx-auto">
+    <!-- 頂部語言切換與工具列（還原截圖版式） -->
+    <header class="mb-2.5">
+      <div class="flex items-center justify-between gap-1.5 mb-2">
+        <!-- 左側三段語言切換 -->
+        <div class="inline-flex items-center bg-[#f3eadb] p-1 rounded-full border border-[#e3d3bc] shadow-xs">
+          <button
+            id="lang-hk"
+            type="button"
+            onclick="setLangMode('hk')"
+            class="px-2.5 py-1 rounded-full text-xs font-extrabold transition"
+          >
+            粵+Eng
+          </button>
+          <button
+            id="lang-zh"
+            type="button"
+            onclick="setLangMode('zh')"
+            class="px-2.5 py-1 rounded-full text-xs font-extrabold transition"
+          >
+            國+Eng
+          </button>
+          <button
+            id="lang-en"
+            type="button"
+            onclick="setLangMode('en')"
+            class="px-2.5 py-1 rounded-full text-xs font-extrabold transition"
+          >
+            English
+          </button>
         </div>
-        <h1 id="gameTitle" class="text-xl sm:text-3xl font-black tracking-tight text-[#5a3821] leading-tight">
+
+        <!-- 右側喇叭、圖鑑、星數 -->
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onclick="handleReplayClick()"
+            aria-label="播放語音"
+            class="w-9 h-9 rounded-full bg-white border-2 border-[#e9b9b8] flex items-center justify-center shadow-xs active:scale-95 transition text-base"
+          >
+            📣
+          </button>
+
+          <button
+            type="button"
+            onclick="toggleEncyclopedia()"
+            class="px-2.5 py-1.5 rounded-full bg-[#f5e1e4] hover:bg-[#efd2d7] text-[#8a454b] font-extrabold text-xs border border-[#e7c2c7] shadow-xs active:scale-95 transition flex items-center gap-1"
+          >
+            <span>📖</span>
+            <span>26水果圖鑑</span>
+          </button>
+
+          <div
+            id="scorePill"
+            class="px-2.5 py-1 rounded-full bg-[#fff6d6] border-2 border-[#f2c94c] text-[#9a5b13] font-black text-xs flex items-center gap-1 shadow-xs"
+          >
+            <span>⭐</span>
+            <span id="scoreValue">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 四大玩法分段標籤 -->
+      <nav class="bg-[#f3eadb] p-1 rounded-2xl border border-[#e5d6c0] grid grid-cols-4 gap-1">
+        <button
+          id="tab-find"
+          type="button"
+          onclick="switchMode('find')"
+          class="py-2 px-1.5 rounded-xl text-xs sm:text-[13px] font-extrabold flex items-center justify-center gap-1 transition"
+        >
+          <span>🔍</span>
+          <span>找一找</span>
+        </button>
+        <button
+          id="tab-color"
+          type="button"
+          onclick="switchMode('color')"
+          class="py-2 px-1.5 rounded-xl text-xs sm:text-[13px] font-extrabold flex items-center justify-center gap-1 transition"
+        >
+          <span>🧺</span>
+          <span>顏色籃</span>
+        </button>
+        <button
+          id="tab-shadow"
+          type="button"
+          onclick="switchMode('shadow')"
+          class="py-2 px-1.5 rounded-xl text-xs sm:text-[13px] font-extrabold flex items-center justify-center gap-1 transition"
+        >
+          <span>👤</span>
+          <span>影子配</span>
+        </button>
+        <button
+          id="tab-friend"
+          type="button"
+          onclick="switchMode('friend')"
+          class="py-2 px-1.5 rounded-xl text-xs sm:text-[13px] font-extrabold flex items-center justify-center gap-1 transition"
+        >
+          <span>🤝</span>
+          <span>找朋友</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- 主卡片區（還原小怪獸研究所卡片樣式） -->
+    <main class="board-card p-4 sm:p-5">
+      <!-- 頂部小標籤與關卡徽章 -->
+      <div class="flex items-center justify-center gap-2 flex-wrap mb-2">
+        <span class="pill-tag">小怪獸研究所</span>
+        <span id="dayBadge" class="pill-tag">Day 42｜水果總複習</span>
+      </div>
+
+      <!-- 主標題與副標題 -->
+      <div class="text-center mb-4">
+        <h1 id="stageTitle" class="text-2xl sm:text-[26px] font-black text-[#3b2618] tracking-tight leading-snug">
           水果找一找
         </h1>
-        <p id="gameSubtitle" class="text-[11px] sm:text-sm font-bold text-[#6e4930] mt-0.5 leading-snug">
+        <p id="stageSubtitle" class="text-xs sm:text-sm font-bold text-[#785c48] mt-0.5">
           聽一聽，找出小怪獸說的水果。
         </p>
       </div>
 
-      <!-- 動態遊戲內容區域 -->
-      <div id="gameStage" class="w-full flex-1 min-h-0 flex flex-col items-center justify-center my-0.5 sm:my-1 relative overflow-hidden"></div>
+      <!-- 動態遊戲內容區 -->
+      <div id="gameContent" class="min-h-[360px]"></div>
 
-      <!-- 底部操作提示 + 可愛三隻小怪獸插畫 -->
-      <div class="w-full flex flex-col items-center pt-1 border-t border-dashed border-[#ebd8c5] shrink-0">
-        <div class="flex items-center justify-between w-full gap-1.5 mb-0.5 sm:mb-1">
-          <button type="button" onclick="repeatCurrentPrompt()" id="btnReplay" class="btn-press flex-1 bg-[#f5b942] hover:bg-[#eda928] text-white font-extrabold py-1 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm shadow flex items-center justify-center gap-1">
-            <span>🔊</span>
-            <span id="replayLabel">再聽一次題目</span>
-          </button>
-          <button type="button" onclick="nextRound(true)" class="btn-press bg-[#8cc665] hover:bg-[#7ab652] text-white font-extrabold py-1 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm shadow flex items-center justify-center gap-1">
-            <span>換一組</span>
-            <span>➡️</span>
-          </button>
+      <!-- 底部深棕提示條 -->
+      <div class="mt-4">
+        <div
+          id="bottomBanner"
+          onclick="handleReplayClick()"
+          class="w-full rounded-full bg-[#4a2e1b] hover:bg-[#583721] text-white px-4 py-2.5 text-center text-xs sm:text-[13px] font-extrabold shadow-md cursor-pointer active:scale-[0.99] transition flex items-center justify-center gap-1.5"
+        >
+          <span>📣</span>
+          <span id="bottomBannerText">聽一聽，找出小怪獸說的水果。</span>
         </div>
+      </div>
 
-        <p id="footerHint" class="text-[10px] sm:text-[11px] font-bold text-[#7c563b] leading-tight text-center">
-          用手指點一點，也能一起玩！ <span class="text-[#9a755b]"></span>
+      <!-- 底部「再聽一次題目 / 聽水果提示」與「換一組 ➔」 -->
+      <div class="mt-3 flex items-center gap-2.5">
+        <button
+          id="primaryReplayBtn"
+          type="button"
+          onclick="handleReplayClick()"
+          class="flex-1 py-2.5 px-4 rounded-full bg-gradient-to-b from-[#f6be3d] to-[#e49d1b] hover:brightness-105 active:scale-[0.98] text-[#3b2618] font-black text-xs sm:text-sm shadow-md flex items-center justify-center gap-1.5 transition"
+        >
+          <span>📣</span>
+          <span id="primaryReplayLabel">再聽一次題目</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="nextGroupManual()"
+          class="py-2.5 px-4 rounded-full bg-gradient-to-b from-[#6fd159] to-[#49ad35] hover:brightness-105 active:scale-[0.98] text-white font-black text-xs sm:text-sm shadow-md flex items-center justify-center gap-1 transition shrink-0"
+        >
+          <span>換一組</span>
+          <span>➔</span>
+        </button>
+      </div>
+
+      <!-- 底部小怪獸提示語與三隻小怪獸插畫 -->
+      <div class="mt-3 text-center">
+        <p id="monsterHelperText" class="text-[11px] sm:text-xs font-bold text-[#856752] mb-2">
+          用手指點一點，也能一起玩！
         </p>
+        <div class="flex items-end justify-center gap-5">
+          <!-- 粉紅小怪獸 -->
+          <svg viewBox="0 0 64 64" class="w-10 h-10">
+            <path d="M22 14 L18 7 M42 14 L46 7" stroke="#c06c84" stroke-width="3" stroke-linecap="round"/>
+            <path d="M14 48 C14 24, 22 14, 32 14 C42 14, 50 24, 50 48 C50 53, 44 55, 32 55 C20 55, 14 53, 14 48 Z" fill="#f9b5c4" stroke="#7c4452" stroke-width="2.5"/>
+            <circle cx="26" cy="34" r="3" fill="#3b2618"/>
+            <circle cx="38" cy="34" r="3" fill="#3b2618"/>
+            <path d="M28 41 Q32 45 36 41" stroke="#3b2618" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          </svg>
+          <!-- 藍色小怪獸 -->
+          <svg viewBox="0 0 64 64" class="w-10 h-10">
+            <path d="M24 14 L22 7 M40 14 L42 7" stroke="#5b8fb9" stroke-width="3" stroke-linecap="round"/>
+            <rect x="15" y="15" width="34" height="39" rx="16" fill="#a8d5f2" stroke="#3b6382" stroke-width="2.5"/>
+            <circle cx="26" cy="34" r="3" fill="#3b2618"/>
+            <circle cx="38" cy="34" r="3" fill="#3b2618"/>
+            <circle cx="32" cy="41" r="2.5" fill="#e57373"/>
+          </svg>
+          <!-- 綠色小怪獸 -->
+          <svg viewBox="0 0 64 64" class="w-10 h-10">
+            <path d="M25 15 L20 8 M39 15 L44 8" stroke="#689f38" stroke-width="3" stroke-linecap="round"/>
+            <path d="M15 49 C15 24, 23 15, 32 15 C41 15, 49 24, 49 49 C49 53, 42 55, 32 55 C22 55, 15 53, 15 49 Z" fill="#c5e1a5" stroke="#4d6b2b" stroke-width="2.5"/>
+            <circle cx="26" cy="34" r="3" fill="#3b2618"/>
+            <circle cx="38" cy="34" r="3" fill="#3b2618"/>
+            <path d="M27 41 Q32 45 37 41" stroke="#3b2618" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </main>
+  </div>
 
-        <!-- 原創三隻小恐龍怪獸 SVG -->
-        <div class="monster-mascots flex items-end justify-center gap-2 sm:gap-2.5 mt-0.5" aria-hidden="true">
-          <svg width="32" height="28" viewBox="0 0 60 52">
-            <path d="M12 48 C10 30, 18 16, 30 16 C42 16, 50 30, 48 48 Z" fill="#f9c6cf" stroke="#5a3821" stroke-width="2.5"/>
-            <path d="M22 14 L26 8 L30 14 L34 8 L38 14" fill="#ffe082" stroke="#5a3821" stroke-width="2" stroke-linejoin="round"/>
-            <circle cx="24" cy="29" r="3" fill="#5a3821"/>
-            <circle cx="36" cy="29" r="3" fill="#5a3821"/>
+  <!-- 26 水果圖鑑彈出視窗（置中 Modal） -->
+  <div
+    id="encyclopediaModal"
+    onclick="handleEncyclopediaBackdropClick(event)"
+    class="hidden fixed inset-0 z-40 bg-[#2b1a0e]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5"
+  >
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="encyclopediaTitle"
+      class="board-card w-full max-w-[480px] max-h-[84vh] flex flex-col p-4 pop-in"
+    >
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#efe2cc] shrink-0">
+        <div>
+          <h2 id="encyclopediaTitle" class="text-base sm:text-lg font-black text-[#3b2618]">📖 26 水果雙語圖鑑</h2>
+          <p class="text-[11px] font-bold text-[#785c48]">點一下水果卡片，聽字母與雙語發音！</p>
+        </div>
+        <button
+          type="button"
+          onclick="toggleEncyclopedia(false)"
+          class="px-3 py-1.5 rounded-full bg-[#f5e1e4] hover:bg-[#ebd0d4] text-[#8a454b] font-extrabold text-xs active:scale-95 transition shrink-0"
+        >
+          關閉 ✕
+        </button>
+      </div>
+      <div id="encyclopediaGrid" class="mt-3 overflow-y-auto pr-1 grid grid-cols-3 sm:grid-cols-4 gap-2.5"></div>
+    </section>
+  </div>
+
+  <!-- 語音提示 Toast -->
+  <div
+    id="voiceToast"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full bg-[#3b2618]/92 text-white text-xs font-extrabold shadow-lg"
+  ></div>
+
+  <script>
+    // ==========================================
+    // 1. 顏色與 26 款水果資料（V 為 voavanga，保留經典單複數顯示）
+    // ==========================================
+    const COLORS_10 = [
+      { id: 'red', hk: '紅色', zh: '紅色', en: 'red', hex: '#e5534b', rim: '#b8352e', weave: '#ff8a80', bg: '#fff5f5' },
+      { id: 'yellow', hk: '黃色', zh: '黃色', en: 'yellow', hex: '#f4c430', rim: '#c4960c', weave: '#ffe57f', bg: '#fffdf2' },
+      { id: 'purple', hk: '紫色', zh: '紫色', en: 'purple', hex: '#9b5de5', rim: '#6f36b8', weave: '#d0a9ff', bg: '#faf5ff' },
+      { id: 'orange', hk: '橙色', zh: '橙色', en: 'orange', hex: '#f58220', rim: '#c25906', weave: '#ffb774', bg: '#fff8f1' },
+      { id: 'green', hk: '綠色', zh: '綠色', en: 'green', hex: '#4cb944', rim: '#2e8727', weave: '#9be895', bg: '#f3fbf2' },
+      { id: 'pink', hk: '粉紅色', zh: '粉紅色', en: 'pink', hex: '#ec649c', rim: '#b8376d', weave: '#ffadd0', bg: '#fff4f9' },
+      { id: 'blue', hk: '藍色', zh: '藍色', en: 'blue', hex: '#3b82f6', rim: '#1d4ed8', weave: '#93c5fd', bg: '#f2f7ff' },
+      { id: 'brown', hk: '啡色', zh: '棕色', en: 'brown', hex: '#8d5524', rim: '#5e3512', weave: '#c68b59', bg: '#faf4ee' },
+      { id: 'white', hk: '白色', zh: '白色', en: 'white', hex: '#cbd5e1', rim: '#94a3b8', weave: '#f8fafc', bg: '#f8fafc' },
+      { id: 'black', hk: '黑色', zh: '黑色', en: 'black', hex: '#334155', rim: '#0f172a', weave: '#64748b', bg: '#f1f5f9' }
+    ];
+
+    const COLOR_MAP = Object.fromEntries(COLORS_10.map(c => [c.id, c]));
+
+    const FRUITS_26 = [
+      { id: 'apple', letter: 'A', hk: '蘋果', zh: '蘋果', en: 'apple', color: 'red' },
+      { id: 'banana', letter: 'B', hk: '香蕉', zh: '香蕉', en: 'banana', color: 'yellow' },
+      { id: 'cherry', letter: 'C', hk: '車厘子', zh: '櫻桃', en: 'cherry', color: 'red' },
+      { id: 'dragonfruit', letter: 'D', hk: '火龍果', zh: '火龍果', en: 'dragon fruit', color: 'pink' },
+      { id: 'elderberry', letter: 'E', hk: '接骨木果', zh: '接骨木果', en: 'elderberry', color: 'purple' },
+      { id: 'fig', letter: 'F', hk: '無花果', zh: '無花果', en: 'fig', color: 'purple' },
+      { id: 'grapes', letter: 'G', hk: '提子', zh: '葡萄', en: 'grapes', color: 'purple' },
+      { id: 'honeydew', letter: 'H', hk: '蜜瓜', zh: '哈密瓜', en: 'honeydew', color: 'green' },
+      { id: 'iceapple', letter: 'I', hk: '海底椰', zh: '冰糖果', en: 'ice apple', color: 'white' },
+      { id: 'jackfruit', letter: 'J', hk: '大樹菠蘿', zh: '菠蘿蜜', en: 'jackfruit', color: 'yellow' },
+      { id: 'kiwi', letter: 'K', hk: '奇異果', zh: '奇異果', en: 'kiwi', color: 'brown' },
+      { id: 'lemon', letter: 'L', hk: '檸檬', zh: '檸檬', en: 'lemon', color: 'yellow' },
+      { id: 'mango', letter: 'M', hk: '芒果', zh: '芒果', en: 'mango', color: 'orange' },
+      { id: 'nectarine', letter: 'N', hk: '油桃', zh: '油桃', en: 'nectarine', color: 'orange' },
+      { id: 'orange', letter: 'O', hk: '橙', zh: '柳橙', en: 'orange', color: 'orange' },
+      { id: 'pineapple', letter: 'P', hk: '菠蘿', zh: '鳳梨', en: 'pineapple', color: 'yellow' },
+      { id: 'quince', letter: 'Q', hk: '榲桲', zh: '榲桲', en: 'quince', color: 'yellow' },
+      { id: 'raspberry', letter: 'R', hk: '紅桑子', zh: '覆盆子', en: 'raspberry', color: 'red' },
+      { id: 'strawberry', letter: 'S', hk: '士多啤梨', zh: '草莓', en: 'strawberry', color: 'red' },
+      { id: 'tangerine', letter: 'T', hk: '柑', zh: '橘子', en: 'tangerine', color: 'orange' },
+      { id: 'ugli', letter: 'U', hk: '牙買加柑', zh: '牙買加柑', en: 'ugli fruit', color: 'green' },
+      { id: 'voavanga', letter: 'V', hk: '瓦萬加果', zh: '瓦萬加果', en: 'voavanga', color: 'brown' },
+      { id: 'watermelon', letter: 'W', hk: '西瓜', zh: '西瓜', en: 'watermelon', color: 'green' },
+      { id: 'pear', letter: 'X', hk: '啤梨', zh: '梨子', en: 'pear', color: 'green' },
+      { id: 'yumberry', letter: 'Y', hk: '楊梅', zh: '楊梅', en: 'yumberry', color: 'red' },
+      { id: 'zucchini', letter: 'Z', hk: '翠玉瓜果', zh: '西葫蘆果', en: 'zucchini', color: 'green' }
+    ];
+
+    const FRUIT_MAP = Object.fromEntries(FRUITS_26.map(f => [f.id, f]));
+
+    // ==========================================
+    // 2. 聲音與語音引擎
+    // ==========================================
+    const soundState = {
+      langMode: 'hk', // 'hk' | 'zh' | 'en'
+      audioCtx: null,
+      currentAudio: null,
+      queueTimer: null,
+      toastTimer: null,
+      speakToken: 0,
+      voices: [],
+      pendingAutoSpeak: false
+    };
+
+    let svgUidCounter = 0;
+
+    function refreshVoices() {
+      if ('speechSynthesis' in window) {
+        try {
+          soundState.voices = window.speechSynthesis.getVoices() || [];
+        } catch (_) {
+          soundState.voices = [];
+        }
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      refreshVoices();
+      try {
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      } catch (_) {}
+    }
+
+    function ensureAudioCtx() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!soundState.audioCtx) {
+          soundState.audioCtx = new AudioContextClass();
+        }
+        if (soundState.audioCtx.state === 'suspended') {
+          soundState.audioCtx.resume().catch(() => {});
+        }
+        return soundState.audioCtx;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function playChime(type = 'pop') {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        if (type === 'success') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.09);
+          osc.frequency.setValueAtTime(783.99, now + 0.18);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.37);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(165, now + 0.18);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        }
+      } catch (_) {}
+    }
+
+    function showVoiceToast(text) {
+      const el = document.getElementById('voiceToast');
+      if (!el || !text) return;
+      el.textContent = `📣 ${text}`;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(soundState.toastTimer);
+      soundState.toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function cleanSpeechText(raw = '') {
+      return String(raw)
+        .replace(/\([^)]*\)/g, '')
+        .replace(/（[^）]*）/g, '')
+        .trim();
+    }
+
+    function stopAllSpeech() {
+      soundState.speakToken += 1;
+      if (soundState.queueTimer) {
+        clearTimeout(soundState.queueTimer);
+        soundStatex="36" cy="29" r="3" fill="#5a3821"/>
             <circle cx="23.2" cy="28" r="1" fill="#fff"/>
             <circle cx="35.2" cy="28" r="1" fill="#fff"/>
             <ellipse cx="19" cy="34" rx="3.5" ry="2" fill="#f28b9c" opacity="0.7"/>
