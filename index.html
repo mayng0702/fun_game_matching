@@ -1,0 +1,1734 @@
+
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小怪獸研究所：水果與顏色雙語遊戲樂園</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #fbf1e6;
+      --card-cream: #fffaf3;
+      --ink-brown: #5a3821;
+      --blush-pink: #f8dedc;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-cream);
+      background-image:
+        radial-gradient(#ebd8c5 1.2px, transparent 1.2px),
+        radial-gradient(#f2e4d5 1.2px, var(--bg-cream) 1.2px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+      color: var(--ink-brown);
+      height: 100dvh;
+      max-height: 100dvh;
+      width: 100vw;
+      max-width: 100vw;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    @media (max-height: 780px), (max-width: 480px) {
+      #gameCard {
+        padding: 0.5rem 0.65rem !important;
+        border-radius: 1.35rem !important;
+      }
+      #gameTitle {
+        font-size: 1.35rem !important;
+      }
+      #gameSubtitle {
+        font-size: 0.75rem !important;
+        margin-top: 0.1rem !important;
+      }
+    }
+
+    @media (max-height: 680px) {
+      .monster-mascots {
+        display: none !important;
+      }
+    }
+
+    .soft-shadow {
+      box-shadow: 0 10px 26px rgba(122, 82, 52, 0.12), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .btn-press {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.94);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-7deg); }
+      75% { transform: rotate(7deg); }
+    }
+    .wiggle {
+      animation: wiggle 0.32s ease-in-out 2;
+    }
+
+    @keyframes floatUpFade {
+      0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+      20% { transform: translate(-50%, -14px) scale(1.1); opacity: 1; }
+      100% { transform: translate(-50%, -44px) scale(1); opacity: 0; }
+    }
+    .floating-reward {
+      position: fixed;
+      pointer-events: none;
+      z-index: 90;
+      font-weight: 900;
+      font-size: 1.15rem;
+      color: #d97706;
+      text-shadow: 0 2px 6px rgba(255,255,255,0.95);
+      animation: floatUpFade 0.85s ease-out forwards;
+    }
+
+    #dragGhost {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.18);
+      filter: drop-shadow(0 10px 16px rgba(90, 56, 33, 0.25));
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #dfc4aa;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between h-[100dvh] max-h-[100dvh] w-full overflow-hidden pb-1 sm:pb-3">
+
+  <!-- 拖曳時的浮動水果分身 -->
+  <div id="dragGhost" class="hidden"></div>
+
+  <!-- 頂部導航與語音/分數控制列 -->
+  <header class="w-full max-w-2xl px-2 pt-1.5 pb-0.5 flex items-center justify-between gap-1 z-20 shrink-0">
+    <!-- 語言切換 (粵語 / 普通話 / 雙語) -->
+    <div class="flex items-center bg-[#fffaf3] border-2 border-[#ebd6c3] rounded-full p-0.5 shadow-xs shrink-0">
+      <button type="button" onclick="setVoiceMode('hk')" id="lang-hk" class="btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-[#e97c6d] text-white">
+        粵+Eng
+      </button>
+      <button type="button" onclick="setVoiceMode('zh')" id="lang-zh" class="btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold text-[#5a3821]">
+        國+Eng
+      </button>
+      <button type="button" onclick="setVoiceMode('en')" id="lang-en" class="btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold text-[#5a3821]">
+        English
+      </button>
+    </div>
+
+    <!-- 右側星星分數與 26水果/10顏色總圖鑑按鈕 -->
+    <div class="flex items-center gap-1 shrink-0">
+      <button type="button" onclick="testAudioUnlock()" id="btnAudioStatus" class="btn-press flex items-center gap-0.5 bg-[#fffaf3] hover:bg-[#f8dedc] border-2 border-[#e97c6d] px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold text-[#e04f43] shadow-xs" title="點擊測試並解鎖聲音">
+        <span>🔊</span>
+        <span class="hidden sm:inline">試聽</span>
+      </button>
+      <button type="button" onclick="openEncyclopedia()" class="btn-press flex items-center gap-0.5 bg-[#f8dedc] hover:bg-[#f4cecb] border-2 border-[#eac1bd] px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-extrabold text-[#5a3821] shadow-xs">
+        <span>📖</span>
+        <span>26水果圖鑑</span>
+      </button>
+      <div class="flex items-center gap-0.5 bg-[#fffaf3] border-2 border-[#f5b942] px-1.5 sm:px-2 py-0.5 rounded-full shadow-xs">
+        <span class="text-[11px] sm:text-sm">⭐</span>
+        <span id="starCount" class="font-extrabold text-[11px] sm:text-sm text-[#c47c12]">0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 4 大遊戲模式切換分頁 -->
+  <nav class="w-full max-w-2xl px-2 my-0.5 sm:my-1 z-20 shrink-0">
+    <div class="grid grid-cols-4 gap-1 sm:gap-2 bg-[#f3e5d6] p-1 rounded-2xl border border-[#e5d2be]">
+      <button type="button" onclick="switchMode('find')" id="tab-find" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 bg-white text-[#5a3821] shadow">
+        <span>🔍</span><span>找一找</span>
+      </button>
+      <button type="button" onclick="switchMode('color')" id="tab-color" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]">
+        <span>🧺</span><span>顏色籃</span>
+      </button>
+      <button type="button" onclick="switchMode('shadow')" id="tab-shadow" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]">
+        <span>👤</span><span>影子配</span>
+      </button>
+      <button type="button" onclick="switchMode('friend')" id="tab-friend" class="btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]">
+        <span>🤝</span><span>找朋友</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 主遊戲卡片舞台 -->
+  <main class="w-full max-w-2xl px-2 flex-1 min-h-0 flex flex-col items-center justify-center">
+    <div id="gameCard" class="w-full h-full max-h-[760px] bg-[#fffaf3] border-3 sm:border-4 border-[#eedcc9] rounded-[1.5rem] sm:rounded-[1.75rem] p-2.5 sm:p-5 soft-shadow relative overflow-hidden flex flex-col items-center justify-between">
+
+      <!-- 頂部品牌膠囊與標題 -->
+      <div class="flex flex-col items-center text-center w-full shrink-0">
+        <div class="flex items-center justify-center gap-1 mb-0.5">
+          <span class="bg-[#f8dedc] text-[#7a4b47] text-[10px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full tracking-wider">
+            小怪獸研究所
+          </span>
+          <span id="roundBadge" class="bg-[#f8dedc]/80 text-[#7a4b47] text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full">
+            Day 42｜水果總複習
+          </span>
+        </div>
+        <h1 id="gameTitle" class="text-xl sm:text-3xl font-black tracking-tight text-[#5a3821] leading-tight">
+          水果找一找
+        </h1>
+        <p id="gameSubtitle" class="text-[11px] sm:text-sm font-bold text-[#6e4930] mt-0.5 leading-snug">
+          聽一聽，找出小怪獸說的水果。
+        </p>
+      </div>
+
+      <!-- 動態遊戲內容區域 -->
+      <div id="gameStage" class="w-full flex-1 min-h-0 flex flex-col items-center justify-center my-0.5 sm:my-1 relative overflow-hidden"></div>
+
+      <!-- 底部操作提示 + 可愛三隻小怪獸插畫 -->
+      <div class="w-full flex flex-col items-center pt-1 border-t border-dashed border-[#ebd8c5] shrink-0">
+        <div class="flex items-center justify-between w-full gap-1.5 mb-0.5 sm:mb-1">
+          <button type="button" onclick="repeatCurrentPrompt()" id="btnReplay" class="btn-press flex-1 bg-[#f5b942] hover:bg-[#eda928] text-white font-extrabold py-1 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm shadow flex items-center justify-center gap-1">
+            <span>🔊</span>
+            <span id="replayLabel">再聽一次題目</span>
+          </button>
+          <button type="button" onclick="nextRound(true)" class="btn-press bg-[#8cc665] hover:bg-[#7ab652] text-white font-extrabold py-1 sm:py-2 px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm shadow flex items-center justify-center gap-1">
+            <span>換一組</span>
+            <span>➡️</span>
+          </button>
+        </div>
+
+        <p id="footerHint" class="text-[10px] sm:text-[11px] font-bold text-[#7c563b] leading-tight text-center">
+          用手指點一點，也能一起玩！ <span class="text-[#9a755b]">· Little Monsters Lab</span>
+        </p>
+
+        <!-- 原創三隻小恐龍怪獸 SVG -->
+        <div class="monster-mascots flex items-end justify-center gap-2 sm:gap-2.5 mt-0.5" aria-hidden="true">
+          <svg width="32" height="28" viewBox="0 0 60 52">
+            <path d="M12 48 C10 30, 18 16, 30 16 C42 16, 50 30, 48 48 Z" fill="#f9c6cf" stroke="#5a3821" stroke-width="2.5"/>
+            <path d="M22 14 L26 8 L30 14 L34 8 L38 14" fill="#ffe082" stroke="#5a3821" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="24" cy="29" r="3" fill="#5a3821"/>
+            <circle cx="36" cy="29" r="3" fill="#5a3821"/>
+            <circle cx="23.2" cy="28" r="1" fill="#fff"/>
+            <circle cx="35.2" cy="28" r="1" fill="#fff"/>
+            <ellipse cx="19" cy="34" rx="3.5" ry="2" fill="#f28b9c" opacity="0.7"/>
+            <ellipse cx="41" cy="34" rx="3.5" ry="2" fill="#f28b9c" opacity="0.7"/>
+            <path d="M27 34 Q30 37 33 34" fill="none" stroke="#5a3821" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M30 15 L22 9 L23 16 Z M30 15 L38 9 L37 16 Z" fill="#ff7b8e" stroke="#5a3821" stroke-width="1.8"/>
+            <circle cx="30" cy="14" r="2.5" fill="#ff4d67" stroke="#5a3821" stroke-width="1.5"/>
+          </svg>
+          <svg width="34" height="29" viewBox="0 0 60 52">
+            <path d="M12 48 C10 30, 18 16, 30 16 C42 16, 50 30, 48 48 Z" fill="#bce3fa" stroke="#5a3821" stroke-width="2.5"/>
+            <path d="M22 14 L26 8 L30 14 L34 8 L38 14" fill="#ffe082" stroke="#5a3821" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="24" cy="29" r="3" fill="#5a3821"/>
+            <circle cx="36" cy="29" r="3" fill="#5a3821"/>
+            <circle cx="23.2" cy="28" r="1" fill="#fff"/>
+            <circle cx="35.2" cy="28" r="1" fill="#fff"/>
+            <ellipse cx="19" cy="34" rx="3.5" ry="2" fill="#7ac3ee" opacity="0.7"/>
+            <ellipse cx="41" cy="34" rx="3.5" ry="2" fill="#7ac3ee" opacity="0.7"/>
+            <path d="M27 34 Q30 37 33 34" fill="none" stroke="#5a3821" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <svg width="32" height="28" viewBox="0 0 60 52">
+            <path d="M12 48 C10 30, 18 16, 30 16 C42 16, 50 30, 48 48 Z" fill="#cce8b5" stroke="#5a3821" stroke-width="2.5"/>
+            <path d="M22 14 L26 8 L30 14 L34 8 L38 14" fill="#ffe082" stroke="#5a3821" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="24" cy="29" r="3" fill="#5a3821"/>
+            <circle cx="36" cy="29" r="3" fill="#5a3821"/>
+            <circle cx="23.2" cy="28" r="1" fill="#fff"/>
+            <circle cx="35.2" cy="28" r="1" fill="#fff"/>
+            <ellipse cx="19" cy="34" rx="3.5" ry="2" fill="#98cf6e" opacity="0.7"/>
+            <ellipse cx="41" cy="34" rx="3.5" ry="2" fill="#98cf6e" opacity="0.7"/>
+            <path d="M27 34 Q30 37 33 34" fill="none" stroke="#5a3821" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 26 種水果 & 10 種顏色雙語有聲圖鑑彈窗 -->
+  <div id="encyclopediaModal" class="fixed inset-0 z-50 hidden bg-black/45 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-[#fffaf3] border-4 border-[#eedcc9] rounded-3xl w-full max-w-2xl max-h-[88dvh] flex flex-col overflow-hidden soft-shadow pop-in">
+      <div class="px-4 py-3 bg-[#f8dedc] border-b-2 border-[#ebd6c3] flex items-center justify-between">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-[#5a3821]">📖 26 種水果 & 10 種顏色有聲圖鑑</h2>
+          <p class="text-xs font-bold text-[#7c563b]">點一下任何水果或顏色卡片，立即聽中英文發音！</p>
+        </div>
+        <button type="button" onclick="closeEncyclopedia()" class="btn-press w-9 h-9 rounded-full bg-white text-[#5a3821] font-black text-lg shadow flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-3 sm:p-4 overflow-y-auto custom-scroll space-y-5">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-[#5a3821] mb-2 flex items-center gap-1.5">
+            <span>🎨</span><span>10 種基礎顏色 Colors</span>
+          </h3>
+          <div id="colorEncyclopediaGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+        </div>
+
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-[#5a3821] mb-2 flex items-center gap-1.5">
+            <span>🍓</span><span>26 種字母水果 Fruits (A–Z)</span>
+          </h3>
+          <div id="fruitEncyclopediaGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 語音狀態提示列 -->
+  <div id="voiceToast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 hidden bg-[#5a3821] text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-full shadow-lg pointer-events-none whitespace-nowrap"></div>
+
+  <script>
+    const COLORS = [
+      { id: 'red', en: 'red', hk: '紅色', zh: '紅色', hex: '#e5534b', light: '#fde4e2', dark: '#9e2a24' },
+      { id: 'yellow', en: 'yellow', hk: '黃色', zh: '黃色', hex: '#eab308', light: '#fef6cf', dark: '#8d6400' },
+      { id: 'purple', en: 'purple', hk: '紫色', zh: '紫色', hex: '#9b5de5', light: '#f1e4ff', dark: '#5b2a96' },
+      { id: 'orange', en: 'orange', hk: '橙色', zh: '橙色', hex: '#f97316', light: '#ffedd5', dark: '#9a3412' },
+      { id: 'green', en: 'green', hk: '綠色', zh: '綠色', hex: '#65a30d', light: '#ecfccb', dark: '#3f6212' },
+      { id: 'pink', en: 'pink', hk: '粉紅色', zh: '粉色', hex: '#ec4899', light: '#fce7f3', dark: '#9d174d' },
+      { id: 'blue', en: 'blue', hk: '藍色', zh: '藍色', hex: '#3b82f6', light: '#dbeafe', dark: '#1e40af' },
+      { id: 'brown', en: 'brown', hk: '啡色', zh: '棕色', hex: '#8b5e34', light: '#f3e6d8', dark: '#543518' },
+      { id: 'white', en: 'white', hk: '白色', zh: '白色', hex: '#cbd5e1', light: '#f8fafc', dark: '#334155' },
+      { id: 'black', en: 'black', hk: '黑色', zh: '黑色', hex: '#334155', light: '#e2e8f0', dark: '#0f172a' }
+    ];
+    const COLORS_MAP = Object.fromEntries(COLORS.map(c => [c.id, c]));
+
+    const FRUITS = [
+      { id: 'apple', letter: 'A', en: 'apple', hk: '蘋果', zh: '蘋果', color: 'red' },
+      { id: 'banana', letter: 'B', en: 'banana', hk: '香蕉', zh: '香蕉', color: 'yellow' },
+      { id: 'cherry', letter: 'C', en: 'cherry', hk: '車厘子', zh: '櫻桃', color: 'red' },
+      { id: 'dragonfruit', letter: 'D', en: 'dragon fruit', hk: '火龍果', zh: '火龍果', color: 'pink' },
+      { id: 'elderberry', letter: 'E', en: 'elderberry', hk: '接骨木果', zh: '接骨木莓', color: 'purple' },
+      { id: 'fig', letter: 'F', en: 'fig', hk: '無花果', zh: '無花果', color: 'purple' },
+      { id: 'grapes', letter: 'G', en: 'grapes', hk: '提子', zh: '葡萄', color: 'purple' },
+      { id: 'honeydew', letter: 'H', en: 'honeydew', hk: '蜜瓜', zh: '哈密瓜', color: 'green' },
+      { id: 'iceapple', letter: 'I', en: 'ice apple', hk: '海底椰', zh: '冰糖棕櫚果', color: 'white' },
+      { id: 'jackfruit', letter: 'J', en: 'jackfruit', hk: '大樹菠蘿', zh: '菠蘿蜜', color: 'yellow' },
+      { id: 'kiwi', letter: 'K', en: 'kiwi', hk: '奇異果', zh: '奇異果', color: 'brown' },
+      { id: 'lemon', letter: 'L', en: 'lemon', hk: '檸檬', zh: '檸檬', color: 'yellow' },
+      { id: 'mango', letter: 'M', en: 'mango', hk: '芒果', zh: '芒果', color: 'orange' },
+      { id: 'nectarine', letter: 'N', en: 'nectarine', hk: '油桃', zh: '油桃', color: 'pink' },
+      { id: 'orange', letter: 'O', en: 'orange', hk: '橙', zh: '柳橙', color: 'orange' },
+      { id: 'pineapple', letter: 'P', en: 'pineapple', hk: '菠蘿', zh: '鳳梨', color: 'yellow' },
+      { id: 'quince', letter: 'Q', en: 'pear', hk: '啤梨', zh: '梨子', color: 'green' },
+      { id: 'raspberry', letter: 'R', en: 'raspberry', hk: '紅桑子', zh: '覆盆子', color: 'pink' },
+      { id: 'strawberry', letter: 'S', en: 'strawberry', hk: '士多啤梨', zh: '草莓', color: 'red' },
+      { id: 'tangerine', letter: 'T', en: 'tangerine', hk: '柑', zh: '橘子', color: 'orange' },
+      { id: 'ugli', letter: 'U', en: 'ugli fruit', hk: '牙買加柑', zh: '牙買加柚柑', color: 'green' },
+      { id: 'vanilla', letter: 'V', en: 'vanilla bean', hk: '雲呢拿豆', zh: '香草莢', color: 'black' },
+      { id: 'watermelon', letter: 'W', en: 'watermelon', hk: '西瓜', zh: '西瓜', color: 'green' },
+      { id: 'ximenia', letter: 'X', en: 'ximenia plum', hk: '酸李子', zh: '海梅李', color: 'yellow' },
+      { id: 'yuzu', letter: 'Y', en: 'yuzu', hk: '柚子', zh: '日本柚子', color: 'yellow' },
+      { id: 'blueberry', letter: 'Z', en: 'blueberry', hk: '藍莓', zh: '藍莓', color: 'blue' }
+    ];
+    const ALL_FRUITS_MAP = Object.fromEntries(FRUITS.map(f => [f.id, f]));
+
+    let voiceMode = 'hk';
+    let currentMode = 'find';
+    let stars = 0;
+    let roundNumber = 1;
+    let audioCtx = null;
+    let activeAudioEl = null;
+
+    let findState = null;
+    let colorState = null;
+    let lineState = null;
+    let selectedFruitForTap = null;
+    let dragState = null;
+
+    function getDisplayLabel(item) {
+      if (voiceMode === 'zh') return item.zh;
+      if (voiceMode === 'en') return item.hk;
+      return item.hk;
+    }
+
+    function ensureAudioContext() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playChime(type = 'success') {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const notes = type === 'success'
+          ? [523.25, 659.25, 783.99]
+          : type === 'complete'
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : [260, 210];
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type === 'error' ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.09 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + (type === 'error' ? 0.18 : 0.28));
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.3);
+        });
+      } catch (e) {}
+    }
+
+    function showVoiceToast(text) {
+      const toast = document.getElementById('voiceToast');
+      if (!toast) return;
+      toast.textContent = text;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 1700);
+    }
+
+    function pickBestVoice(langPrefixList) {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+
+      for (const prefix of langPrefixList) {
+        const exact = voices.find(v => v.lang && v.lang.toLowerCase() === prefix.toLowerCase());
+        if (exact) return exact;
+      }
+      for (const prefix of langPrefixList) {
+        const partial = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix.toLowerCase().split('-')[0]));
+        if (partial) return partial;
+      }
+      return null;
+    }
+
+    function speakCloudFallback(text, langCode) {
+      try {
+        if (activeAudioEl) {
+          activeAudioEl.pause();
+          activeAudioEl = null;
+        }
+        const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(langCode)}&q=${encodeURIComponent(text)}`;
+        const audio = new Audio(url);
+        activeAudioEl = audio;
+        audio.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function speakSequence(segments) {
+      if (!Array.isArray(segments) || segments.length === 0) return;
+      ensureAudioContext();
+
+      const validSegments = segments.filter(s => s && s.text && String(s.text).trim().length > 0);
+      if (!validSegments.length) return;
+
+      const subtitleText = validSegments.map(s => s.text).join(' · ');
+      showVoiceToast('🔊 ' + subtitleText);
+
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const voices = window.speechSynthesis.getVoices() || [];
+          let anyQueued = false;
+
+          validSegments.forEach((seg, index) => {
+            const utter = new SpeechSynthesisUtterance(seg.text);
+            const prefixes = seg.lang === 'en'
+              ? ['en-US', 'en-GB', 'en']
+              : seg.lang === 'hk'
+              ? ['zh-HK', 'yue-Hant-HK', 'zh-TW', 'zh']
+              : ['zh-TW', 'zh-CN', 'zh'];
+
+            const matchedVoice = pickBestVoice(prefixes);
+            if (matchedVoice) {
+              utter.voice = matchedVoice;
+              utter.lang = matchedVoice.lang;
+            } else {
+              utter.lang = seg.lang === 'en' ? 'en-US' : (seg.lang === 'hk' ? 'zh-HK' : 'zh-TW');
+            }
+
+            utter.rate = seg.lang === 'en' ? 0.9 : 0.95;
+            utter.pitch = 1.08;
+
+            if (index === validSegments.length - 1) {
+              utter.onerror = () => {
+                if (voices.length === 0) {
+                  speakCloudFallback(validSegments.map(s => s.text).join(', '), seg.lang === 'en' ? 'en' : (seg.lang === 'hk' ? 'zh-TW' : 'zh-CN'));
+                }
+              };
+            }
+
+            window.speechSynthesis.speak(utter);
+            anyQueued = true;
+          });
+
+          if (anyQueued && voices.length === 0) {
+            const first = validSegments[0];
+            setTimeout(() => {
+              if (!window.speechSynthesis.speaking) {
+                speakCloudFallback(validSegments.map(s => s.text).join(' '), first.lang === 'en' ? 'en' : (first.lang === 'hk' ? 'zh-TW' : 'zh-CN'));
+              }
+            }, 350);
+          }
+          return;
+        } catch (e) {}
+      }
+
+      const first = validSegments[0];
+      speakCloudFallback(validSegments.map(s => s.text).join(' '), first.lang === 'en' ? 'en' : (first.lang === 'hk' ? 'zh-TW' : 'zh-CN'));
+    }
+
+    function speakItem(item, prefixText = '') {
+      const chineseWord = voiceMode === 'zh' ? item.zh : item.hk;
+      const seq = [];
+
+      if (prefixText) {
+        seq.push({ text: prefixText, lang: voiceMode === 'zh' ? 'zh' : 'hk' });
+      }
+
+      if (voiceMode === 'en') {
+        seq.push({ text: item.en, lang: 'en' });
+      } else if (voiceMode === 'zh') {
+        seq.push({ text: item.zh, lang: 'zh' });
+        seq.push({ text: item.en, lang: 'en' });
+      } else {
+        seq.push({ text: item.hk, lang: 'hk' });
+        seq.push({ text: item.en, lang: 'en' });
+      }
+
+      speakSequence(seq);
+    }
+
+    function testAudioUnlock() {
+      ensureAudioContext();
+      playChime('success');
+      if (voiceMode === 'hk') {
+        speakSequence([
+          { text: '聲音已準備好！蘋果', lang: 'hk' },
+          { text: 'Apple', lang: 'en' }
+        ]);
+      } else if (voiceMode === 'zh') {
+        speakSequence([
+          { text: '声音已准备好！苹果', lang: 'zh' },
+          { text: 'Apple', lang: 'en' }
+        ]);
+      } else {
+        speakSequence([{ text: 'Sound is ready! Apple', lang: 'en' }]);
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    document.addEventListener('pointerdown', () => {
+      ensureAudioContext();
+    }, { passive: true });
+
+    function setVoiceMode(mode) {
+      voiceMode = mode;
+      ['hk', 'zh', 'en'].forEach(m => {
+        const btn = document.getElementById('lang-' + m);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-[#e97c6d] text-white';
+        } else {
+          btn.className = 'btn-press px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold text-[#5a3821]';
+        }
+      });
+
+      if (currentMode === 'find' && findState) {
+        initFindGame(false);
+      } else if (currentMode === 'color' && colorState) {
+        renderColorStage();
+      } else if ((currentMode === 'shadow' || currentMode === 'friend') && lineState) {
+        renderLineMatchStage();
+      }
+
+      const sample = ALL_FRUITS_MAP.apple;
+      speakItem(sample);
+    }
+
+    function addStar(amount = 1, anchorEl = null) {
+      stars += amount;
+      const starEl = document.getElementById('starCount');
+      if (starEl) {
+        starEl.textContent = stars;
+        starEl.parentElement.classList.remove('wiggle');
+        void starEl.parentElement.offsetWidth;
+        starEl.parentElement.classList.add('wiggle');
+      }
+
+      const tag = document.createElement('div');
+      tag.className = 'floating-reward';
+      tag.textContent = `+${amount} ⭐`;
+
+      if (anchorEl) {
+        const rect = anchorEl.getBoundingClientRect();
+        tag.style.left = (rect.left + rect.width / 2) + 'px';
+        tag.style.top = (rect.top + 8) + 'px';
+      } else {
+        tag.style.left = '50%';
+        tag.style.top = '45%';
+      }
+      document.body.appendChild(tag);
+      setTimeout(() => tag.remove(), 900);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function getFruitSVG(id, size = 64, isShadow = false) {
+      const fillAttr = isShadow ? 'fill="#5c3d28"' : '';
+      const shadowClass = isShadow ? 'drop-shadow(0 3px 2px rgba(92,61,40,0.2))' : 'drop-shadow(0 4px 4px rgba(90,56,33,0.14))';
+
+      const artMap = {
+        apple: `
+          <defs>
+            <radialGradient id="g-apple" cx="35%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#ff7b6b"/>
+              <stop offset="55%" stop-color="#e53935"/>
+              <stop offset="100%" stop-color="#9e1b18"/>
+            </radialGradient>
+            <linearGradient id="g-leaf-a" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#9ccc65"/>
+              <stop offset="100%" stop-color="#558b2f"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 16 C32 9, 36 5, 40 5" stroke="#6d4c41" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <path d="M32 14 C22 6, 14 10, 18 17 C22 20, 29 18, 32 14 Z" fill="url(#g-leaf-a)"/>
+          <path d="M32 18 C22 14, 9 19, 10 35 C11 49, 22 58, 28 57 C30 57, 31 55, 32 55 C33 55, 34 57, 36 57 C42 58, 53 49, 54 35 C55 19, 42 14, 32 18 Z" fill="url(#g-apple)"/>
+          <ellipse cx="21" cy="28" rx="4.5" ry="8" transform="rotate(-18 21 28)" fill="#ffffff" opacity="0.32"/>
+        `,
+        banana: `
+          <defs>
+            <linearGradient id="g-ban-back" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="60%" stop-color="#eab308"/>
+              <stop offset="100%" stop-color="#ca8a04"/>
+            </linearGradient>
+            <linearGradient id="g-ban-front" x1="10%" y1="5%" x2="90%" y2="95%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="50%" stop-color="#facc15"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <!-- 後方香蕉 -->
+          <path d="M41 13 C45 27, 41 44, 24 51 C17 54, 11 52, 9 48 C15 47, 25 43, 32 34 C37 27, 38 19, 37 13 Z" fill="url(#g-ban-back)" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
+          <!-- 前方主香蕉 -->
+          <path d="M38 12 C43 26, 39 42, 22 47 C14 49, 8 46, 7 42 C13 41, 23 37, 30 28 C34 22, 35 16, 35 12 Z" fill="url(#g-ban-front)" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
+          <!-- 香蕉高光與紋理線 -->
+          <path d="M34 17 C34 27, 27 37, 13 42" stroke="#fef9c3" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.75"/>
+          <path d="M37 22 C36 32, 29 40, 17 44" stroke="#ca8a04" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.45"/>
+          <!-- 頂部共用香蕉蒂頭 -->
+          <path d="M34 12 L35 7 L41 7 L41 13 C39 14, 36 14, 34 12 Z" fill="#8d5b32" stroke="#5a3821" stroke-width="0.9" stroke-linejoin="round"/>
+          <!-- 底部深色香蕉尖端 -->
+          <ellipse cx="7.2" cy="42.2" rx="2.1" ry="1.6" transform="rotate(-25 7.2 42.2)" fill="#6d4c41"/>
+          <ellipse cx="9.2" cy="48.2" rx="2" ry="1.5" transform="rotate(-20 9.2 48.2)" fill="#6d4c41"/>
+        `,
+        cherry: `
+          <defs>
+            <radialGradient id="g-cher" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#ff6b81"/>
+              <stop offset="65%" stop-color="#d62839"/>
+              <stop offset="100%" stop-color="#8b111d"/>
+            </radialGradient>
+          </defs>
+          <path d="M20 36 C22 20, 32 12, 42 10 C38 18, 42 28, 44 38" stroke="#558b2f" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M35 12 C42 5, 52 7, 50 14 C46 17, 39 16, 35 12 Z" fill="#7cb342"/>
+          <circle cx="19" cy="42" r="10.5" fill="url(#g-cher)"/>
+          <circle cx="44" cy="44" r="10.5" fill="url(#g-cher)"/>
+          <circle cx="16" cy="39" r="2.6" fill="#fff" opacity="0.4"/>
+          <circle cx="41" cy="41" r="2.6" fill="#fff" opacity="0.4"/>
+        `,
+        dragonfruit: `
+          <defs>
+            <radialGradient id="g-drag" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#ff6fb5"/>
+              <stop offset="65%" stop-color="#e02b7b"/>
+              <stop offset="100%" stop-color="#9e1451"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="32" cy="35" rx="18" ry="21" fill="url(#g-drag)"/>
+          <path d="M16 25 L9 21 L15 30 Z M48 25 L55 21 L49 30 Z M15 38 L8 40 L16 43 Z M49 38 L56 40 L48 43 Z M22 17 L19 10 L27 15 Z M42 17 L45 10 L37 15 Z" fill="#8bc34a"/>
+          <ellipse cx="26" cy="27" rx="4" ry="7" transform="rotate(-15 26 27)" fill="#fff" opacity="0.28"/>
+        `,
+        elderberry: `
+          <circle cx="24" cy="24" r="7" fill="#5e35b1"/>
+          <circle cx="38" cy="24" r="7" fill="#4527a0"/>
+          <circle cx="19" cy="35" r="7" fill="#4527a0"/>
+          <circle cx="32" cy="34" r="7.5" fill="#673ab7"/>
+          <circle cx="44" cy="35" r="7" fill="#311b92"/>
+          <circle cx="26" cy="45" r="7" fill="#311b92"/>
+          <circle cx="38" cy="45" r="7" fill="#4527a0"/>
+          <path d="M32 17 L28 11 M32 17 L36 11" stroke="#558b2f" stroke-width="2.5" stroke-linecap="round"/>
+        `,
+        fig: `
+          <defs>
+            <radialGradient id="g-fig" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#9c6ade"/>
+              <stop offset="70%" stop-color="#6a3ea1"/>
+              <stop offset="100%" stop-color="#43236b"/>
+            </radialGradient>
+          </defs>
+          <path d="M32 12 L32 18" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>
+          <path d="M32 17 C22 22, 14 33, 16 45 C18 53, 46 53, 48 45 C50 33, 42 22, 32 17 Z" fill="url(#g-fig)"/>
+          <circle cx="26" cy="32" r="2.2" fill="#b388ff" opacity="0.45"/>
+        `,
+        grapes: `
+          <defs>
+            <radialGradient id="g-grp" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#c084fc"/>
+              <stop offset="65%" stop-color="#8b46c9"/>
+              <stop offset="100%" stop-color="#5a248c"/>
+            </radialGradient>
+          </defs>
+          <path d="M32 14 C32 8, 37 6, 41 7" stroke="#6d4c41" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M32 14 C38 7, 50 9, 48 17 C44 20, 36 18, 32 14 Z" fill="#7cb342"/>
+          <circle cx="22" cy="24" r="6.8" fill="url(#g-grp)"/>
+          <circle cx="32" cy="24" r="6.8" fill="url(#g-grp)"/>
+          <circle cx="42" cy="24" r="6.8" fill="url(#g-grp)"/>
+          <circle cx="27" cy="33" r="6.8" fill="url(#g-grp)"/>
+          <circle cx="37" cy="33" r="6.8" fill="url(#g-grp)"/>
+          <circle cx="32" cy="42" r="6.8" fill="url(#g-grp)"/>
+          <circle cx="32" cy="50" r="6.2" fill="url(#g-grp)"/>
+        `,
+        honeydew: `
+          <defs>
+            <radialGradient id="g-hd" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#dcfce7"/>
+              <stop offset="65%" stop-color="#86efac"/>
+              <stop offset="100%" stop-color="#4ade80"/>
+            </radialGradient>
+          </defs>
+          <circle cx="32" cy="34" r="21" fill="url(#g-hd)"/>
+          <path d="M32 13 C26 24, 26 44, 32 55 M32 13 C38 24, 38 44, 32 55 M13 34 C24 30, 40 30, 51 34" stroke="#65a30d" stroke-width="1.3" fill="none" opacity="0.5"/>
+          <path d="M32 13 L32 8" stroke="#78909c" stroke-width="3" stroke-linecap="round"/>
+        `,
+        iceapple: `
+          <ellipse cx="24" cy="34" rx="11" ry="15" transform="rotate(-12 24 34)" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+          <ellipse cx="39" cy="35" rx="10" ry="14" transform="rotate(14 39 35)" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <ellipse cx="22" cy="30" rx="3" ry="6" fill="#e2e8f0"/>
+        `,
+        jackfruit: `
+          <defs>
+            <linearGradient id="g-jack" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#facc15"/>
+              <stop offset="100%" stop-color="#ca8a04"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="32" cy="36" rx="17" ry="21" fill="url(#g-jack)"/>
+          <path d="M22 22 L26 26 M32 20 L32 25 M42 22 L38 26 M19 32 L24 34 M45 32 L40 34 M21 43 L26 41 M43 43 L38 41" stroke="#854d0e" stroke-width="2" stroke-linecap="round"/>
+          <rect x="29" y="9" width="6" height="7" rx="2" fill="#6d4c41"/>
+        `,
+        kiwi: `
+          <defs>
+            <radialGradient id="g-kiwi-in" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ecfccb"/>
+              <stop offset="55%" stop-color="#84cc16"/>
+              <stop offset="100%" stop-color="#4d7c0f"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="25" cy="36" rx="13" ry="17" transform="rotate(-15 25 36)" fill="#8d5b32"/>
+          <ellipse cx="41" cy="35" rx="12" ry="16" transform="rotate(12 41 35)" fill="#8d5b32"/>
+          <ellipse cx="41" cy="35" rx="9" ry="12.5" transform="rotate(12 41 35)" fill="url(#g-kiwi-in)"/>
+          <ellipse cx="41" cy="35" rx="3.5" ry="5" fill="#f7fee7"/>
+          <circle cx="38" cy="31" r="1" fill="#1e293b"/>
+          <circle cx="44" cy="31" r="1" fill="#1e293b"/>
+          <circle cx="38" cy="39" r="1" fill="#1e293b"/>
+          <circle cx="44" cy="39" r="1" fill="#1e293b"/>
+        `,
+        lemon: `
+          <defs>
+            <radialGradient id="g-lem" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="65%" stop-color="#facc15"/>
+              <stop offset="100%" stop-color="#eab308"/>
+            </radialGradient>
+          </defs>
+          <path d="M12 35 C12 23, 21 17, 32 17 C43 17, 52 23, 52 35 C52 47, 43 53, 32 53 C21 53, 12 47, 12 35 Z" fill="url(#g-lem)"/>
+          <circle cx="10" cy="35" r="3" fill="#eab308"/>
+          <circle cx="54" cy="35" r="3" fill="#eab308"/>
+          <ellipse cx="26" cy="27" rx="6" ry="3.5" transform="rotate(-20 26 27)" fill="#fff" opacity="0.45"/>
+        `,
+        mango: `
+          <defs>
+            <linearGradient id="g-man" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fb7185"/>
+              <stop offset="45%" stop-color="#fb923c"/>
+              <stop offset="100%" stop-color="#facc15"/>
+            </linearGradient>
+          </defs>
+          <path d="M36 12 C46 14, 52 25, 49 39 C46 50, 34 55, 23 51 C14 48, 13 36, 19 26 C24 18, 29 11, 36 12 Z" fill="url(#g-man)"/>
+          <path d="M36 12 L40 7" stroke="#558b2f" stroke-width="3" stroke-linecap="round"/>
+        `,
+        nectarine: `
+          <defs>
+            <radialGradient id="g-nec" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#fda4af"/>
+              <stop offset="65%" stop-color="#f43f5e"/>
+              <stop offset="100%" stop-color="#fb923c"/>
+            </radialGradient>
+          </defs>
+          <circle cx="32" cy="35" r="19" fill="url(#g-nec)"/>
+          <path d="M32 16 C30 26, 30 44, 32 54" stroke="#be123c" stroke-width="1.5" fill="none" opacity="0.45"/>
+          <path d="M32 16 L35 10" stroke="#558b2f" stroke-width="3" stroke-linecap="round"/>
+        `,
+        orange: `
+          <defs>
+            <radialGradient id="g-ora" cx="35%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#fdba74"/>
+              <stop offset="55%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#c2410c"/>
+            </radialGradient>
+          </defs>
+          <path d="M32 15 C24 8, 15 11, 19 18 C23 21, 29 19, 32 15 Z" fill="#65a30d"/>
+          <circle cx="32" cy="35" r="20" fill="url(#g-ora)"/>
+          <circle cx="25" cy="27" r="2" fill="#fff" opacity="0.35"/>
+          <circle cx="38" cy="31" r="1.5" fill="#fff" opacity="0.25"/>
+        `,
+        pineapple: `
+          <defs>
+            <linearGradient id="g-pin" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="55%" stop-color="#eab308"/>
+              <stop offset="100%" stop-color="#ca8a04"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 24 L24 8 L29 18 L32 5 L35 18 L40 8 L32 24 Z" fill="#4d7c0f"/>
+          <path d="M24 23 L15 13 L21 25 Z M40 23 L49 13 L43 25 Z" fill="#65a30d"/>
+          <ellipse cx="32" cy="39" rx="15" ry="18" fill="url(#g-pin)"/>
+          <path d="M21 28 L43 50 M43 28 L21 50 M18 39 L32 55 M46 39 L32 55 M18 39 L32 23 M46 39 L32 23" stroke="#a16207" stroke-width="1.6" opacity="0.65"/>
+        `,
+        quince: `
+          <defs>
+            <linearGradient id="g-pear" x1="20%" y1="10%" x2="80%" y2="90%">
+              <stop offset="0%" stop-color="#d9f99d"/>
+              <stop offset="60%" stop-color="#a3e635"/>
+              <stop offset="100%" stop-color="#65a30d"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 14 C33 9, 37 7, 40 8" stroke="#6d4c41" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M33 13 C40 7, 49 10, 47 17 C43 19, 36 17, 33 13 Z" fill="#84cc16"/>
+          <path d="M32 15 C26 15, 24 22, 23 28 C17 33, 14 40, 16 48 C18 55, 46 55, 48 48 C50 40, 47 33, 41 28 C40 22, 38 15, 32 15 Z" fill="url(#g-pear)"/>
+        `,
+        raspberry: `
+          <circle cx="24" cy="25" r="5.5" fill="#f43f5e"/>
+          <circle cx="32" cy="23" r="5.5" fill="#e11d48"/>
+          <circle cx="40" cy="25" r="5.5" fill="#f43f5e"/>
+          <circle cx="22" cy="34" r="5.5" fill="#e11d48"/>
+          <circle cx="32" cy="33" r="6" fill="#fb7185"/>
+          <circle cx="42" cy="34" r="5.5" fill="#e11d48"/>
+          <circle cx="25" cy="43" r="5.5" fill="#be123c"/>
+          <circle cx="32" cy="44" r="5.5" fill="#e11d48"/>
+          <circle cx="39" cy="43" r="5.5" fill="#be123c"/>
+          <path d="M25 18 L32 14 L39 18" stroke="#65a30d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        `,
+        strawberry: `
+          <defs>
+            <linearGradient id="g-str" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff5a5f"/>
+              <stop offset="65%" stop-color="#e5252a"/>
+              <stop offset="100%" stop-color="#9e1116"/>
+            </linearGradient>
+          </defs>
+          <path d="M16 21 C16 36, 25 53, 32 56 C39 53, 48 36, 48 21 C48 16, 16 16, 16 21 Z" fill="url(#g-str)"/>
+          <path d="M15 19 L23 23 L27 16 L32 23 L37 16 L41 23 L49 19 L44 13 L20 13 Z" fill="#65a30d"/>
+          <circle cx="25" cy="28" r="1.4" fill="#fde047"/>
+          <circle cx="32" cy="27" r="1.4" fill="#fde047"/>
+          <circle cx="39" cy="28" r="1.4" fill="#fde047"/>
+          <circle cx="28" cy="35" r="1.4" fill="#fde047"/>
+          <circle cx="36" cy="35" r="1.4" fill="#fde047"/>
+          <circle cx="32" cy="43" r="1.4" fill="#fde047"/>
+        `,
+        tangerine: `
+          <circle cx="32" cy="36" r="18" fill="#fb923c"/>
+          <ellipse cx="26" cy="29" rx="4" ry="2.5" fill="#fed7aa" opacity="0.5"/>
+          <path d="M32 18 L32 12" stroke="#558b2f" stroke-width="3" stroke-linecap="round"/>
+        `,
+        ugli: `
+          <circle cx="32" cy="35" r="19" fill="#a3e635"/>
+          <path d="M20 26 C26 22, 38 22, 44 26 M18 37 C26 42, 38 42, 46 37" stroke="#65a30d" stroke-width="2" fill="none" opacity="0.55"/>
+          <path d="M32 16 L34 10" stroke="#6d4c41" stroke-width="3" stroke-linecap="round"/>
+        `,
+        vanilla: `
+          <path d="M16 44 C26 36, 38 24, 48 14" stroke="#334155" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+          <path d="M22 48 C32 40, 42 30, 50 22" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        `,
+        watermelon: `
+          <defs>
+            <linearGradient id="g-wm-rind" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#84cc16"/>
+              <stop offset="100%" stop-color="#3f6212"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="26" cy="34" rx="15" ry="18" fill="url(#g-wm-rind)"/>
+          <path d="M21 18 C18 28, 18 40, 21 50 M27 16 C25 28, 25 40, 27 52 M33 18 C32 28, 32 40, 33 50" stroke="#14532d" stroke-width="2.2" fill="none"/>
+          <path d="M24 38 L52 34 C51 46, 40 53, 24 38 Z" fill="#4d7c0f"/>
+          <path d="M27 39 L49 36 C48 44, 39 50, 27 39 Z" fill="#f43f5e"/>
+          <circle cx="36" cy="41" r="1.3" fill="#1e293b"/>
+          <circle cx="42" cy="40" r="1.3" fill="#1e293b"/>
+          <circle cx="39" cy="45" r="1.3" fill="#1e293b"/>
+        `,
+        ximenia: `
+          <circle cx="32" cy="35" r="17" fill="#facc15"/>
+          <circle cx="26" cy="29" r="4" fill="#fef08a" opacity="0.5"/>
+          <path d="M32 18 L32 12" stroke="#65a30d" stroke-width="2.8" stroke-linecap="round"/>
+        `,
+        yuzu: `
+          <circle cx="32" cy="35" r="18" fill="#fde047" stroke="#eab308" stroke-width="1.5"/>
+          <path d="M32 17 L32 11" stroke="#65a30d" stroke-width="3" stroke-linecap="round"/>
+          <path d="M32 15 C38 10, 46 12, 44 18 C40 20, 35 18, 32 15 Z" fill="#84cc16"/>
+        `,
+        blueberry: `
+          <defs>
+            <radialGradient id="g-bb" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#93c5fd"/>
+              <stop offset="60%" stop-color="#3b82f6"/>
+              <stop offset="100%" stop-color="#1d4ed8"/>
+            </radialGradient>
+          </defs>
+          <circle cx="23" cy="36" r="11" fill="url(#g-bb)"/>
+          <circle cx="41" cy="35" r="12" fill="url(#g-bb)"/>
+          <path d="M19 26 L23 29 L27 26" stroke="#1e3a8a" stroke-width="1.8" fill="none"/>
+          <path d="M37 24 L41 27 L45 24" stroke="#1e3a8a" stroke-width="1.8" fill="none"/>
+        `
+      };
+
+      const rawInner = artMap[id] || artMap.apple;
+      const bodyOnly = isShadow
+        ? rawInner.replace(/<defs>[\s\S]*?<\/defs>/g, '').replace(/(fill|stroke)="[^"]*"/g, (m, attr) => `${attr}="#5c3d28"`)
+        : rawInner;
+
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 64 64" style="filter: ${shadowClass}; display: block;" aria-hidden="true">
+          ${fillAttr ? `<g ${fillAttr}>${bodyOnly}</g>` : bodyOnly}
+        </svg>
+      `;
+    }
+
+    function getBasketSVG(colorObj, size = 84) {
+      return `
+        <svg width="${size}" height="${Math.round(size * 0.72)}" viewBox="0 0 110 78" style="filter: drop-shadow(0 5px 6px rgba(90,56,33,0.14)); display: block;" aria-hidden="true">
+          <ellipse cx="55" cy="22" rx="44" ry="13" fill="${colorObj.light}" stroke="${colorObj.hex}" stroke-width="3.5"/>
+          <path d="M13 24 C15 54, 24 68, 55 68 C86 68, 95 54, 97 24 C82 32, 28 32, 13 24 Z" fill="${colorObj.hex}"/>
+          <path d="M22 36 Q55 44 88 36 M25 48 Q55 56 85 48 M32 59 Q55 64 78 59" stroke="${colorObj.light}" stroke-width="2.5" fill="none" opacity="0.55"/>
+          <path d="M35 28 L38 65 M55 30 L55 68 M75 28 L72 65" stroke="${colorObj.dark}" stroke-width="2.2" fill="none" opacity="0.35"/>
+          <rect x="8" y="15" width="94" height="11" rx="5.5" fill="${colorObj.hex}" stroke="${colorObj.dark}" stroke-width="1.5" opacity="0.92"/>
+        </svg>
+      `;
+    }
+
+    function getResponsiveSizes() {
+      const h = window.innerHeight || 740;
+      const w = window.innerWidth || 390;
+      const isNarrow = w < 420;
+      if (h < 640) {
+        return {
+          findFruit: isNarrow ? 38 : 44,
+          lineFruit: isNarrow ? 44 : 52,
+          colorBasket: isNarrow ? 54 : 64,
+          colorFruit: isNarrow ? 38 : 44,
+          rowGap: 'gap-0.5',
+          colGap: 'gap-1'
+        };
+      }
+      if (h < 760) {
+        return {
+          findFruit: isNarrow ? 44 : 52,
+          lineFruit: isNarrow ? 50 : 60,
+          colorBasket: isNarrow ? 62 : 74,
+          colorFruit: isNarrow ? 42 : 50,
+          rowGap: 'gap-1',
+          colGap: 'gap-1.5'
+        };
+      }
+      return {
+        findFruit: isNarrow ? 52 : 62,
+        lineFruit: isNarrow ? 60 : 74,
+        colorBasket: isNarrow ? 72 : 88,
+        colorFruit: isNarrow ? 48 : 60,
+        rowGap: 'gap-1.5 sm:gap-3',
+        colGap: 'gap-1.5 sm:gap-3'
+      };
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      selectedFruitForTap = null;
+      dragState = null;
+
+      ['find', 'color', 'shadow', 'friend'].forEach(m => {
+        const tab = document.getElementById('tab-' + m);
+        if (!tab) return;
+        if (m === mode) {
+          tab.className = 'btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 bg-white text-[#5a3821] shadow';
+        } else {
+          tab.className = 'btn-press py-1.5 px-1 rounded-xl text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 text-[#7d583e]';
+        }
+      });
+
+      const titleEl = document.getElementById('gameTitle');
+      const subEl = document.getElementById('gameSubtitle');
+      const hintEl = document.getElementById('footerHint');
+      const replayLabel = document.getElementById('replayLabel');
+
+      if (mode === 'find') {
+        titleEl.textContent = '水果找一找';
+        subEl.textContent = '聽一聽，找出小怪獸說的水果。';
+        hintEl.innerHTML = '用手指點一點，也能一起玩！ <span class="text-[#9a755b]">· Little Monsters Lab</span>';
+        replayLabel.textContent = '再聽一次題目';
+      } else if (mode === 'color') {
+        titleEl.textContent = '水果顏色分類';
+        subEl.textContent = '看看水果的顏色，幫它找籃子。';
+        hintEl.innerHTML = '先看水果主要的顏色，用手指分一分。 <span class="text-[#9a755b]">· Little Monsters Lab</span>';
+        replayLabel.textContent = '聽顏色提示';
+      } else if (mode === 'shadow') {
+        titleEl.textContent = '水果影子配對';
+        subEl.textContent = '找出水果的影子，連起來。';
+        hintEl.innerHTML = '用手指找一找，也能一起玩！ <span class="text-[#9a755b]">· Little Monsters Lab</span>';
+        replayLabel.textContent = '聽水果提示';
+      } else if (mode === 'friend') {
+        titleEl.textContent = '水果找朋友';
+        subEl.textContent = '找出一樣的水果，連起來。';
+        hintEl.innerHTML = '不用拿筆，用手指找一找也可以！ <span class="text-[#9a755b]">· Little Monsters Lab</span>';
+        replayLabel.textContent = '聽水果提示';
+      }
+
+      setupRound(true);
+    }
+
+    function nextRound(autoSpeak = true) {
+      roundNumber += 1;
+      setupRound(autoSpeak);
+    }
+
+    function setupRound(autoSpeak = false) {
+      const badge = document.getElementById('roundBadge');
+      if (badge) {
+        badge.textContent = `Day ${41 + roundNumber}｜水果總複習`;
+      }
+
+      if (currentMode === 'find') {
+        initFindGame(autoSpeak);
+      } else if (currentMode === 'color') {
+        initColorGame(autoSpeak);
+      } else if (currentMode === 'shadow') {
+        initLineMatchGame('shadow', autoSpeak);
+      } else if (currentMode === 'friend') {
+        initLineMatchGame('friend', autoSpeak);
+      }
+    }
+
+    function repeatCurrentPrompt() {
+      if (currentMode === 'find' && findState && findState.target) {
+        speakItem(findState.target, '請找出：');
+      } else if (currentMode === 'color' && colorState) {
+        const remaining = colorState.fruits.filter(f => !colorState.sortedIds.has(f.uid));
+        const sampleFruit = remaining[0] || colorState.fruits[0];
+        if (sampleFruit) {
+          const col = COLORS_MAP[sampleFruit.color];
+          speakSequence([
+            { text: `${col.hk}籃子`, lang: 'hk' },
+            { text: `${col.en} basket`, lang: 'en' }
+          ]);
+        }
+      } else if ((currentMode === 'shadow' || currentMode === 'friend') && lineState) {
+        const unmatched = lineState.leftItems.find(item => !lineState.matchedIds.has(item.id)) || lineState.leftItems[0];
+        if (unmatched) {
+          speakItem(unmatched);
+        }
+      }
+    }
+
+    function initFindGame(autoSpeak) {
+      let chosen;
+      if (roundNumber === 1) {
+        chosen = ['apple', 'banana', 'orange', 'strawberry', 'grapes', 'watermelon', 'quince', 'pineapple', 'kiwi'].map(id => ALL_FRUITS_MAP[id]);
+      } else {
+        chosen = shuffle(FRUITS).slice(0, 9);
+      }
+      const target = chosen[Math.floor(Math.random() * chosen.length)];
+      findState = { items: chosen, target };
+
+      const sizes = getResponsiveSizes();
+      const stage = document.getElementById('gameStage');
+      stage.innerHTML = `
+        <div class="grid grid-cols-3 ${sizes.colGap} ${sizes.rowGap} w-full max-w-md my-auto">
+          ${chosen.map(f => `
+            <button
+              type="button"
+              onclick="handleFindClick('${f.id}', this)"
+              class="btn-press bg-white/95 hover:bg-white border-2 border-[#eedcc9] rounded-xl sm:rounded-2xl py-1 px-0.5 sm:px-1 flex flex-col items-center justify-center shadow-xs"
+            >
+              ${getFruitSVG(f.id, sizes.findFruit)}
+              <span class="text-[11px] sm:text-sm font-black text-[#5a3821] mt-0.5 leading-tight truncate max-w-full">${f.en}</span>
+              <span class="text-[9px] sm:text-[11px] font-bold text-[#8c6449] leading-none truncate max-w-full">${getDisplayLabel(f)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+
+      if (autoSpeak) {
+        setTimeout(() => speakItem(target, '請找出：'), 220);
+      }
+    }
+
+    function handleFindClick(fruitId, btnEl) {
+      if (!findState) return;
+      const clicked = ALL_FRUITS_MAP[fruitId];
+      if (!clicked) return;
+
+      if (clicked.id === findState.target.id) {
+        playChime('success');
+        addStar(1, btnEl);
+        btnEl.classList.remove('border-[#eedcc9]');
+        btnEl.classList.add('border-[#8cc665]', 'bg-[#eef9e4]', 'pop-in');
+        speakItem(clicked, '答對了！');
+        setTimeout(() => nextRound(true), 1250);
+      } else {
+        playChime('error');
+        btnEl.classList.remove('wiggle');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('wiggle');
+        speakItem(clicked);
+      }
+    }
+
+    function initColorGame(autoSpeak) {
+      let baskets;
+      let fruits;
+
+      if (roundNumber === 1) {
+        baskets = ['red', 'yellow', 'purple'].map(id => COLORS_MAP[id]);
+        const presetIds = ['apple', 'banana', 'grapes', 'grapes', 'strawberry', 'pineapple'];
+        fruits = presetIds.map((id, idx) => ({
+          ...ALL_FRUITS_MAP[id],
+          uid: `${id}_${idx}_${roundNumber}`
+        }));
+      } else {
+        baskets = shuffle(COLORS.slice(0, 8)).slice(0, 3);
+        const basketIds = new Set(baskets.map(b => b.id));
+        const pool = FRUITS.filter(f => basketIds.has(f.color));
+        const picked = [];
+        for (let i = 0; i < 6; i++) {
+          const item = pool[i % pool.length];
+          picked.push({
+            ...item,
+            uid: `${item.id}_${i}_${roundNumber}`
+          });
+        }
+        fruits = shuffle(picked);
+      }
+
+      colorState = {
+        baskets,
+        fruits,
+        sortedIds: new Set()
+      };
+      selectedFruitForTap = null;
+      renderColorStage();
+
+      if (autoSpeak) {
+        setTimeout(() => {
+          speakSequence([
+            { text: '看看水果的顏色，幫它找籃子', lang: 'hk' },
+            { text: 'Sort the fruits by color', lang: 'en' }
+          ]);
+        }, 220);
+      }
+    }
+
+    function renderColorStage() {
+      const stage = document.getElementById('gameStage');
+      const sizes = getResponsiveSizes();
+
+      stage.innerHTML = `
+        <div class="grid grid-cols-3 ${sizes.colGap} w-full max-w-lg mb-1 sm:mb-2">
+          ${colorState.baskets.map(c => `
+            <div data-basket-color="${c.id}" onclick="handleBasketTap('${c.id}')" class="basket-zone btn-press flex flex-col items-center cursor-pointer p-0.5 sm:p-1 rounded-xl sm:rounded-2xl transition-all">
+              ${getBasketSVG(c, sizes.colorBasket)}
+              <div class="mt-0.5 px-1.5 sm:px-2.5 py-0.5 rounded-full text-center shadow-xs" style="background:${c.light}; border: 1.5px solid ${c.hex};">
+                <div class="text-[10px] sm:text-xs font-black leading-none" style="color:${c.dark};">${c.en}</div>
+                <div class="text-[9px] sm:text-[11px] font-extrabold leading-tight" style="color:${c.dark};">${getDisplayLabel(c)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-3 ${sizes.colGap} ${sizes.rowGap} w-full max-w-md bg-white/60 border-2 border-dashed border-[#e5d2be] rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5">
+          ${colorState.fruits.map(f => {
+            const done = colorState.sortedIds.has(f.uid);
+            const isSel = selectedFruitForTap === f.uid;
+            return `
+              <div class="flex flex-col items-center justify-center min-h-[54px] sm:min-h-[82px]">
+                ${done ? `
+                  <div class="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-[#e9f7df] border-2 border-[#8cc665] flex items-center justify-center text-base sm:text-xl pop-in">✅</div>
+                ` : `
+                  <div
+                    data-fruit-uid="${f.uid}"
+                    data-fruit-color="${f.color}"
+                    data-fruit-id="${f.id}"
+                    class="draggable-fruit cursor-grab active:cursor-grabbing flex flex-col items-center p-0.5 sm:p-1 rounded-xl transition-transform ${isSel ? 'ring-3 ring-[#f5b942] bg-white scale-105' : ''}"
+                    style="touch-action: none;"
+                  >
+                    ${getFruitSVG(f.id, sizes.colorFruit)}
+                    <span class="text-[9px] sm:text-[11px] font-extrabold text-[#6e4930] leading-none mt-0.5">${getDisplayLabel(f)}</span>
+                  </div>
+                `}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      bindColorDragEvents();
+    }
+
+    function bindColorDragEvents() {
+      const draggables = document.querySelectorAll('.draggable-fruit');
+      const ghost = document.getElementById('dragGhost');
+
+      draggables.forEach(el => {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          ensureAudioContext();
+          const uid = el.dataset.fruitUid;
+          const fruitId = el.dataset.fruitId;
+          const colorId = el.dataset.fruitColor;
+          const fruitObj = ALL_FRUITS_MAP[fruitId];
+          if (fruitObj) {
+            speakItem(fruitObj);
+          }
+
+          dragState = {
+            uid,
+            fruitId,
+            colorId,
+            sourceEl: el,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false
+          };
+
+          if (ghost) {
+            ghost.innerHTML = getFruitSVG(fruitId, 68);
+            ghost.style.left = e.clientX + 'px';
+            ghost.style.top = e.clientY + 'px';
+          }
+        });
+      });
+
+      window.onpointermove = (e) => {
+        if (!dragState) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (Math.hypot(dx, dy) > 8) {
+          dragState.moved = true;
+          if (ghost) {
+            ghost.classList.remove('hidden');
+            ghost.style.left = e.clientX + 'px';
+            ghost.style.top = e.clientY + 'px';
+          }
+          highlightBasketAt(e.clientX, e.clientY);
+        }
+      };
+
+      window.onpointerup = (e) => {
+        if (!dragState) return;
+        const current = dragState;
+        dragState = null;
+        if (ghost) ghost.classList.add('hidden');
+        clearBasketHighlights();
+
+        if (current.moved) {
+          const basketColor = findBasketAt(e.clientX, e.clientY);
+          if (basketColor) {
+            attemptSortFruit(current.uid, current.colorId, basketColor, current.sourceEl);
+          } else {
+            selectedFruitForTap = current.uid;
+            renderColorStage();
+          }
+        } else {
+          selectedFruitForTap = (selectedFruitForTap === current.uid) ? null : current.uid;
+          renderColorStage();
+        }
+      };
+    }
+
+    function findBasketAt(x, y) {
+      const zones = document.querySelectorAll('.basket-zone');
+      for (const z of zones) {
+        const r = z.getBoundingClientRect();
+        if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 10 && y <= r.bottom + 14) {
+          return z.dataset.basketColor;
+        }
+      }
+      return null;
+    }
+
+    function highlightBasketAt(x, y) {
+      const targetColor = findBasketAt(x, y);
+      document.querySelectorAll('.basket-zone').forEach(z => {
+        if (z.dataset.basketColor === targetColor) {
+          z.classList.add('scale-105', 'bg-white/80');
+        } else {
+          z.classList.remove('scale-105', 'bg-white/80');
+        }
+      });
+    }
+
+    function clearBasketHighlights() {
+      document.querySelectorAll('.basket-zone').forEach(z => {
+        z.classList.remove('scale-105', 'bg-white/80');
+      });
+    }
+
+    function handleBasketTap(basketColor) {
+      const col = COLORS_MAP[basketColor];
+      if (!colorState) return;
+
+      if (selectedFruitForTap) {
+        const fruit = colorState.fruits.find(f => f.uid === selectedFruitForTap);
+        if (fruit && !colorState.sortedIds.has(fruit.uid)) {
+          const sourceEl = document.querySelector(`[data-fruit-uid="${fruit.uid}"]`);
+          attemptSortFruit(fruit.uid, fruit.color, basketColor, sourceEl);
+          return;
+        }
+      }
+
+      if (col) {
+        speakSequence([
+          { text: `${col.hk}籃子`, lang: 'hk' },
+          { text: `${col.en} basket`, lang: 'en' }
+        ]);
+      }
+    }
+
+    function attemptSortFruit(uid, fruitColor, basketColor, anchorEl) {
+      if (!colorState || colorState.sortedIds.has(uid)) return;
+      const fruit = colorState.fruits.find(f => f.uid === uid);
+      const col = COLORS_MAP[basketColor];
+
+      if (fruitColor === basketColor) {
+        colorState.sortedIds.add(uid);
+        selectedFruitForTap = null;
+        playChime('success');
+        addStar(1, anchorEl);
+        if (fruit && col) {
+          speakSequence([
+            { text: `${col.hk}的${fruit.hk}`, lang: 'hk' },
+            { text: `${col.en} ${fruit.en}`, lang: 'en' }
+          ]);
+        }
+        renderColorStage();
+
+        if (colorState.sortedIds.size === colorState.fruits.length) {
+          setTimeout(() => {
+            playChime('complete');
+            nextRound(true);
+          }, 1150);
+        }
+      } else {
+        playChime('error');
+        if (anchorEl) {
+          anchorEl.classList.remove('wiggle');
+          void anchorEl.offsetWidth;
+          anchorEl.classList.add('wiggle');
+        }
+        if (col) {
+          speakSequence([
+            { text: `這是${col.hk}籃子`, lang: 'hk' },
+            { text: `That is ${col.en}`, lang: 'en' }
+          ]);
+        }
+      }
+    }
+
+    function initLineMatchGame(variant, autoSpeak) {
+      let leftItems;
+      let rightItems;
+
+      if (variant === 'shadow' && roundNumber === 1) {
+        leftItems = ['pineapple', 'quince', 'strawberry'].map(id => ALL_FRUITS_MAP[id]);
+        rightItems = ['strawberry', 'pineapple', 'quince'].map(id => ALL_FRUITS_MAP[id]);
+      } else if (variant === 'friend' && roundNumber === 1) {
+        leftItems = ['apple', 'banana', 'grapes'].map(id => ALL_FRUITS_MAP[id]);
+        rightItems = ['grapes', 'apple', 'banana'].map(id => ALL_FRUITS_MAP[id]);
+      } else {
+        const picked = shuffle(FRUITS).slice(0, 3);
+        leftItems = picked;
+        rightItems = shuffle(picked);
+      }
+
+      lineState = {
+        variant,
+        leftItems,
+        rightItems,
+        matchedIds: new Set(),
+        selectedLeft: null,
+        draggingLeft: null,
+        pointerPos: null
+      };
+
+      renderLineMatchStage();
+
+      if (autoSpeak) {
+        setTimeout(() => {
+          const msg = variant === 'shadow'
+            ? { hk: '找出水果的影子，連起來', en: 'Match each fruit to its shadow' }
+            : { hk: '找出一樣的水果，連起來', en: 'Match the same fruits together' };
+          speakSequence([
+            { text: msg.hk, lang: 'hk' },
+            { text: msg.en, lang: 'en' }
+          ]);
+        }, 220);
+      }
+    }
+
+    function renderLineMatchStage() {
+      const stage = document.getElementById('gameStage');
+      const isShadow = lineState.variant === 'shadow';
+      const sizes = getResponsiveSizes();
+
+      stage.innerHTML = `
+        <div class="relative w-full max-w-md py-0.5 px-0.5 my-auto" id="lineBoard" style="touch-action: none;">
+          <svg id="matchLinesSvg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+
+          <div class="flex flex-col ${sizes.rowGap} relative z-20">
+            ${[0, 1, 2].map(rowIdx => {
+              const left = lineState.leftItems[rowIdx];
+              const right = lineState.rightItems[rowIdx];
+              const leftMatched = lineState.matchedIds.has(left.id);
+              const rightMatched = lineState.matchedIds.has(right.id);
+              const isSelected = lineState.selectedLeft === left.id;
+
+              return `
+                <div class="grid grid-cols-[1fr_auto_28px_auto_1fr] sm:grid-cols-[1fr_auto_72px_auto_1fr] items-center">
+                  <div
+                    data-left-id="${left.id}"
+                    class="left-node btn-press cursor-pointer flex flex-col items-center justify-center py-0.5 px-1 rounded-xl sm:rounded-2xl transition-all ${isSelected ? 'bg-[#f8dedc]/70 ring-3 ring-[#e97c6d] scale-105' : leftMatched ? 'bg-[#eef9e4]/70' : 'hover:bg-white/60'}"
+                  >
+                    <div class="pointer-events-none flex flex-col items-center">
+                      ${getFruitSVG(left.id, sizes.lineFruit, false)}
+                      <span class="text-[10px] sm:text-xs font-black text-[#5a3821] leading-none mt-0.5">${left.en}</span>
+                      <span class="text-[9px] sm:text-[11px] font-bold text-[#8c6449] leading-tight">${getDisplayLabel(left)}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-left-id="${left.id}"
+                    class="left-node w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center cursor-pointer"
+                    aria-label="選擇左邊 ${left.en}"
+                  >
+                    <span id="dot-left-${left.id}" class="w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full border-[2.5px] border-[#5a3821] pointer-events-none transition-transform ${isSelected ? 'bg-[#e97c6d] scale-125' : leftMatched ? 'bg-[#8cc665]' : 'bg-[#fffaf3]'}"></span>
+                  </button>
+
+                  <div></div>
+
+                  <button
+                    type="button"
+                    data-right-id="${right.id}"
+                    class="right-node w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center cursor-pointer"
+                    aria-label="連到右邊選項"
+                  >
+                    <span id="dot-right-${right.id}" class="w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full border-[2.5px] border-[#5a3821] pointer-events-none transition-transform ${rightMatched ? 'bg-[#8cc665]' : 'bg-[#fffaf3]'}"></span>
+                  </button>
+
+                  <div
+                    data-right-id="${right.id}"
+                    class="right-node btn-press cursor-pointer flex flex-col items-center justify-center py-0.5 px-1 rounded-xl sm:rounded-2xl transition-all ${rightMatched ? 'bg-[#eef9e4]/70 pop-in' : 'hover:bg-white/60'}"
+                  >
+                    <div class="pointer-events-none flex flex-col items-center">
+                      ${getFruitSVG(right.id, sizes.lineFruit, isShadow && !rightMatched)}
+                      ${rightMatched || !isShadow ? `
+                        <span class="text-[10px] sm:text-xs font-black text-[#5a3821] leading-none mt-0.5">${right.en}</span>
+                        <span class="text-[9px] sm:text-[11px] font-bold text-[#8c6449] leading-tight">${getDisplayLabel(right)}</span>
+                      ` : `
+                        <span class="text-[9px] sm:text-[11px] font-bold text-[#8c6449]/70 mt-0.5">？影子？</span>
+                      `}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      bindLineMatchEvents();
+      requestAnimationFrame(drawMatchedLines);
+    }
+
+    function bindLineMatchEvents() {
+      const board = document.getElementById('lineBoard');
+      if (!board || !lineState) return;
+
+      board.querySelectorAll('.left-node').forEach(node => {
+        node.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          ensureAudioContext();
+          const leftId = node.dataset.leftId;
+          if (!leftId || lineState.matchedIds.has(leftId)) return;
+
+          lineState.selectedLeft = leftId;
+          lineState.draggingLeft = leftId;
+          const rect = board.getBoundingClientRect();
+          lineState.pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+
+          const fruitObj = ALL_FRUITS_MAP[leftId];
+          if (fruitObj) speakItem(fruitObj);
+
+          updateLineSelectionUI();
+          drawMatchedLines();
+        });
+      });
+
+      window.onpointermove = (e) => {
+        if (!lineState || !lineState.draggingLeft) return;
+        const boardEl = document.getElementById('lineBoard');
+        if (!boardEl) return;
+        const rect = boardEl.getBoundingClientRect();
+        lineState.pointerPos = {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+        drawMatchedLines();
+      };
+
+      window.onpointerup = (e) => {
+        if (!lineState) return;
+        if (lineState.draggingLeft) {
+          const leftId = lineState.draggingLeft;
+          lineState.draggingLeft = null;
+          lineState.pointerPos = null;
+
+          const target = document.elementFromPoint(e.clientX, e.clientY);
+          const rightNode = target ? target.closest('.right-node') : null;
+          if (rightNode && rightNode.dataset.rightId) {
+            handleRightNodeMatch(rightNode.dataset.rightId, rightNode, leftId);
+          } else {
+            drawMatchedLines();
+          }
+        }
+      };
+
+      board.querySelectorAll('.right-node').forEach(node => {
+        node.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ensureAudioContext();
+          const rightId = node.dataset.rightId;
+          if (!rightId) return;
+          handleRightNodeMatch(rightId, node, lineState.selectedLeft);
+        });
+      });
+    }
+
+    function updateLineSelectionUI() {
+      if (!lineState) return;
+      document.querySelectorAll('.left-node').forEach(node => {
+        const id = node.dataset.leftId;
+        const isSel = lineState.selectedLeft === id;
+        const matched = lineState.matchedIds.has(id);
+        if (node.tagName === 'DIV') {
+          node.classList.toggle('ring-3', isSel);
+          node.classList.toggle('ring-[#e97c6d]', isSel);
+          node.classList.toggle('scale-105', isSel);
+          node.classList.toggle('bg-[#f8dedc]/70', isSel);
+          node.classList.toggle('bg-[#eef9e4]/70', matched);
+        }
+        const dot = document.getElementById('dot-left-' + id);
+        if (dot) {
+          dot.classList.toggle('bg-[#e97c6d]', isSel);
+          dot.classList.toggle('scale-125', isSel);
+          dot.classList.toggle('bg-[#8cc665]', matched);
+        }
+      });
+    }
+
+    function handleRightNodeMatch(rightId, nodeEl, activeLeftId) {
+      if (!lineState) return;
+      if (lineState.matchedIds.has(rightId)) {
+        const f = ALL_FRUITS_MAP[rightId];
+        if (f) speakItem(f);
+        return;
+      }
+
+      if (!activeLeftId) {
+        const firstUnmatched = lineState.leftItems.find(item => !lineState.matchedIds.has(item.id));
+        if (firstUnmatched) {
+          lineState.selectedLeft = firstUnmatched.id;
+          updateLineSelectionUI();
+        }
+        if (lineState.variant === 'friend') {
+          const f = ALL_FRUITS_MAP[rightId];
+          if (f) speakItem(f);
+        }
+        return;
+      }
+
+      if (activeLeftId === rightId) {
+        lineState.matchedIds.add(rightId);
+        lineState.selectedLeft = null;
+        playChime('success');
+        addStar(1, nodeEl);
+
+        const matchedFruit = ALL_FRUITS_MAP[rightId];
+        if (matchedFruit) {
+          speakItem(matchedFruit, '連對了！');
+        }
+
+        renderLineMatchStage();
+
+        if (lineState.matchedIds.size === 3) {
+          setTimeout(() => {
+            playChime('complete');
+            nextRound(true);
+          }, 1250);
+        }
+      } else {
+        playChime('error');
+        if (nodeEl) {
+          nodeEl.classList.remove('wiggle');
+          void nodeEl.offsetWidth;
+          nodeEl.classList.add('wiggle');
+        }
+        speakSequence([
+          { text: '再試一次看看', lang: 'hk' },
+          { text: 'Try again', lang: 'en' }
+        ]);
+      }
+    }
+
+    function drawMatchedLines() {
+      const board = document.getElementById('lineBoard');
+      const svg = document.getElementById('matchLinesSvg');
+      if (!board || !svg || !lineState) return;
+
+      const boardRect = board.getBoundingClientRect();
+      svg.setAttribute('viewBox', `0 0 ${boardRect.width} ${boardRect.height}`);
+
+      const strokeColors = ['#e5534b', '#eab308', '#65a30d'];
+      let markup = '';
+
+      lineState.matchedIds.forEach((id, idx) => {
+        const lDot = document.getElementById('dot-left-' + id);
+        const rDot = document.getElementById('dot-right-' + id);
+        if (lDot && rDot) {
+          const lr = lDot.getBoundingClientRect();
+          const rr = rDot.getBoundingClientRect();
+          const x1 = lr.left + lr.width / 2 - boardRect.left;
+          const y1 = lr.top + lr.height / 2 - boardRect.top;
+          const x2 = rr.left + rr.width / 2 - boardRect.left;
+          const y2 = rr.top + rr.height / 2 - boardRect.top;
+          const col = strokeColors[idx % strokeColors.length];
+          markup += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="5" stroke-linecap="round" opacity="0.9"/>`;
+        }
+      });
+
+      if (lineState.draggingLeft && lineState.pointerPos) {
+        const lDot = document.getElementById('dot-left-' + lineState.draggingLeft);
+        if (lDot) {
+          const lr = lDot.getBoundingClientRect();
+          const x1 = lr.left + lr.width / 2 - boardRect.left;
+          const y1 = lr.top + lr.height / 2 - boardRect.top;
+          markup += `<line x1="${x1}" y1="${y1}" x2="${lineState.pointerPos.x}" y2="${lineState.pointerPos.y}" stroke="#e97c6d" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="7 6"/>`;
+        }
+      }
+
+      svg.innerHTML = markup;
+    }
+
+    function openEncyclopedia() {
+      const modal = document.getElementById('encyclopediaModal');
+      const colorGrid = document.getElementById('colorEncyclopediaGrid');
+      const fruitGrid = document.getElementById('fruitEncyclopediaGrid');
+      if (!modal || !colorGrid || !fruitGrid) return;
+
+      colorGrid.innerHTML = COLORS.map(c => `
+        <button
+          type="button"
+          onclick="speakSequence([{ text: '${c.hk}', lang: '${voiceMode === 'zh' ? 'zh' : 'hk'}' }, { text: '${c.en}', lang: 'en' }])"
+          class="btn-press rounded-2xl p-2.5 border-2 flex flex-col items-center text-center shadow-xs"
+          style="background:${c.light}; border-color:${c.hex};"
+        >
+          <span class="w-9 h-9 rounded-full border-2 border-white shadow-xs mb-1" style="background:${c.hex};"></span>
+          <span class="text-sm font-black" style="color:${c.dark};">${c.en}</span>
+          <span class="text-xs font-bold" style="color:${c.dark};">${getDisplayLabel(c)}</span>
+        </button>
+      `).join('');
+
+      fruitGrid.innerHTML = FRUITS.map(f => `
+        <button
+          type="button"
+          onclick="speakItem(ALL_FRUITS_MAP['${f.id}'])"
+          class="btn-press bg-white hover:bg-[#fff6ed] border-2 border-[#eedcc9] rounded-2xl p-2.5 flex flex-col items-center text-center shadow-xs relative"
+        >
+          <span class="absolute top-1.5 left-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#f8dedc] text-[#7a4b47]">${f.letter}</span>
+          ${getFruitSVG(f.id, 54)}
+          <span class="text-sm font-black text-[#5a3821] mt-1">${f.en}</span>
+          <span class="text-xs font-bold text-[#8c6449]">${getDisplayLabel(f)}</span>
+        </button>
+      `).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeEncyclopedia() {
+      const modal = document.getElementById('encyclopediaModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    window.addEventListener('resize', () => {
+      if (currentMode === 'shadow' || currentMode === 'friend') {
+        renderLineMatchStage();
+      } else if (currentMode === 'color') {
+        renderColorStage();
+      } else if (currentMode === 'find') {
+        initFindGame(false);
+      }
+    });
+
+    window.onload = () => {
+      setupRound(false);
+    };
+  </script>
+</body>
+</html>
